@@ -34,7 +34,7 @@ export function SaleLineItemRow({
 
   const handleProductChange = (newProductId: string) => {
     const prod = products.find((p) => p.id === newProductId);
-    if (!prod || !prod.variants.length) return;
+    if (!prod?.variants.length) return;
     const firstVariant = prod.variants[0];
     onUpdate(index, 'productId', newProductId);
     onUpdate(index, 'variantId', firstVariant.id);
