@@ -7,6 +7,7 @@ const repoRoot = path.resolve(__dirname).includes(".worktrees")
 
 const nextConfig: NextConfig = {
   /* config options here */
+  allowedDevOrigins: ['sprint-bagged-quickly.ngrok-free.dev', '*.ngrok-free.dev'],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
