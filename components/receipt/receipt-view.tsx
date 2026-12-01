@@ -16,7 +16,7 @@ export function ReceiptView({ receipt }: Readonly<ReceiptViewProps>) {
 
   return (
     <div className="receipt-wrap flex justify-center p-6 md:p-8 bg-bg-muted border border-border rounded-lg">
-      <div className="receipt bg-bg-surface w-full max-w-[400px] border border-border p-7 md:p-8 shadow-sm font-mono text-[14.5px] text-text-primary">
+      <div className="receipt bg-bg-surface w-full max-w-100 border border-border p-7 md:p-8 shadow-sm font-mono text-[14.5px] text-text-primary">
         {/* Store Header */}
         <div className="rh text-center border-b border-dashed border-border-subtle pb-3.5 mb-3">
           <b className="text-lg block font-bold text-text-primary">ARLQ Food Condiments Trading</b>

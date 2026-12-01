@@ -28,6 +28,81 @@ interface DeleteProductModalProps {
   onDeleteBoth: (product: ProductWithVariants) => Promise<void>;
 }
 
+interface ConfirmCopy {
+  headline: string;
+  description: string;
+  confirmLabel: string;
+}
+
+function formatLinkedProductsClause(categoryProductCount: number): string {
+  if (categoryProductCount <= 1) return '';
+  const otherCount = categoryProductCount - 1;
+  const noun = otherCount === 1 ? 'product' : 'products';
+  return ` and ${otherCount} other linked ${noun}`;
+}
+
+function getDeleteConfirmCopy(
+  pendingAction: DeleteDecision | null,
+  productName: string,
+  hasCategory: boolean,
+  categoryName: string,
+  categoryProductCount: number,
+  variantCount: number,
+  selectedVariant: ProductVariantDTO | null
+): ConfirmCopy {
+  switch (pendingAction) {
+    case 'variant-only': {
+      const sizeLabel = selectedVariant ? getSizeLabel(selectedVariant.size) : '';
+      return {
+        headline: `Are you sure you want to delete ${productName} (${sizeLabel})?`,
+        description:
+          variantCount <= 1
+            ? `This removes the last packaging variant (${sizeLabel}) from ${productName}. The product record will remain with no variants configured.`
+            : `This permanently removes only the ${sizeLabel} variant of ${productName}. All other packaging sizes will remain in the catalog.`,
+        confirmLabel: 'Yes, delete variant',
+      };
+    }
+    case 'product-only':
+      return {
+        headline: `Are you sure you want to delete ${productName}?`,
+        description: hasCategory
+          ? `This permanently removes ${productName} and all of its packaging sizes. The category "${categoryName}" will remain in the system.`
+          : `This permanently removes ${productName} and all of its packaging sizes from the catalog.`,
+        confirmLabel: 'Yes, delete product',
+      };
+    case 'category-only': {
+      const linkedClause = formatLinkedProductsClause(categoryProductCount);
+      return {
+        headline: `Are you sure you want to delete the category "${categoryName}"?`,
+        description: `This permanently deletes "${categoryName}". ${productName}${linkedClause} will become uncategorized.`,
+        confirmLabel: 'Yes, delete category',
+      };
+    }
+    case 'both':
+      return {
+        headline: `Are you sure you want to delete ${productName} and "${categoryName}"?`,
+        description: `This permanently removes ${productName} (including all packaging sizes) and deletes the category "${categoryName}".`,
+        confirmLabel: 'Yes, delete both',
+      };
+    default:
+      return {
+        headline: `Are you sure you want to delete ${productName}?`,
+        description: 'This action cannot be undone.',
+        confirmLabel: 'Yes, delete',
+      };
+  }
+}
+
+function getDeleteModalTitle(step: ModalStep, productName: string): string {
+  if (step === 'select-variant') {
+    return `Select variant of ${productName} to delete`;
+  }
+  if (step === 'confirm') {
+    return 'Confirm Deletion';
+  }
+  return `Delete ${productName}?`;
+}
+
 export function DeleteProductModal(props: Readonly<DeleteProductModalProps>) {
   if (!props.isOpen || !props.product) return null;
 
@@ -101,69 +176,21 @@ function DeleteProductModalInner({
     }
   };
 
-  const getModalTitle = () => {
-    if (step === 'select-variant') {
-      return `Select variant of ${product.name} to delete`;
-    }
-    if (step === 'confirm') {
-      return 'Confirm Deletion';
-    }
-    return `Delete ${product.name}?`;
-  };
-
-  const getConfirmCopy = () => {
-    switch (pendingAction) {
-      case 'variant-only': {
-        const sizeLabel = selectedVariant ? getSizeLabel(selectedVariant.size) : '';
-        return {
-          headline: `Are you sure you want to delete ${product.name} (${sizeLabel})?`,
-          description:
-            variants.length <= 1
-              ? `This removes the last packaging variant (${sizeLabel}) from ${product.name}. The product record will remain with no variants configured.`
-              : `This permanently removes only the ${sizeLabel} variant of ${product.name}. All other packaging sizes will remain in the catalog.`,
-          confirmLabel: 'Yes, delete variant',
-        };
-      }
-      case 'product-only':
-        return {
-          headline: `Are you sure you want to delete ${product.name}?`,
-          description: hasCategory
-            ? `This permanently removes ${product.name} and all of its packaging sizes. The category "${categoryName}" will remain in the system.`
-            : `This permanently removes ${product.name} and all of its packaging sizes from the catalog.`,
-          confirmLabel: 'Yes, delete product',
-        };
-      case 'category-only':
-        return {
-          headline: `Are you sure you want to delete the category "${categoryName}"?`,
-          description: `This permanently deletes "${categoryName}". ${product.name}${
-            categoryProductCount > 1
-              ? ` and ${categoryProductCount - 1} other linked product${categoryProductCount - 1 === 1 ? '' : 's'}`
-              : ''
-          } will become uncategorized.`,
-          confirmLabel: 'Yes, delete category',
-        };
-      case 'both':
-        return {
-          headline: `Are you sure you want to delete ${product.name} and "${categoryName}"?`,
-          description: `This permanently removes ${product.name} (including all packaging sizes) and deletes the category "${categoryName}".`,
-          confirmLabel: 'Yes, delete both',
-        };
-      default:
-        return {
-          headline: `Are you sure you want to delete ${product.name}?`,
-          description: 'This action cannot be undone.',
-          confirmLabel: 'Yes, delete',
-        };
-    }
-  };
-
-  const confirmCopy = getConfirmCopy();
+  const confirmCopy = getDeleteConfirmCopy(
+    pendingAction,
+    product.name,
+    hasCategory,
+    categoryName,
+    categoryProductCount,
+    variants.length,
+    selectedVariant
+  );
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      title={getModalTitle()}
+      title={getDeleteModalTitle(step, product.name)}
       maxWidth="md"
     >
       <div className="flex flex-col gap-4">
@@ -198,7 +225,7 @@ function DeleteProductModalInner({
                   data-testid="delete-variant-only-btn"
                 >
                   <div>
-                    <div className="text-[14px] font-semibold text-text-primary group-hover:text-primary transition-colors">
+                    <div className="text-sm font-semibold text-text-primary group-hover:text-primary transition-colors">
                       Delete a variant only
                     </div>
                     <p className="text-[12.5px] text-text-muted m-0 mt-0.5">
@@ -219,7 +246,7 @@ function DeleteProductModalInner({
                 data-testid="delete-product-only-btn"
               >
                 <div>
-                  <div className="text-[14px] font-semibold text-text-primary group-hover:text-primary transition-colors">
+                  <div className="text-sm font-semibold text-text-primary group-hover:text-primary transition-colors">
                     Delete product only
                   </div>
                   <p className="text-[12.5px] text-text-muted m-0 mt-0.5">
@@ -246,7 +273,7 @@ function DeleteProductModalInner({
                   data-testid="delete-category-only-btn"
                 >
                   <div>
-                    <div className="text-[14px] font-semibold text-text-primary group-hover:text-accent transition-colors">
+                    <div className="text-sm font-semibold text-text-primary group-hover:text-accent transition-colors">
                       Delete category only
                     </div>
                     <p className="text-[12.5px] text-text-muted m-0 mt-0.5">
@@ -267,14 +294,14 @@ function DeleteProductModalInner({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-[14px] font-semibold text-danger">
+                      <div className="text-sm font-semibold text-danger">
                         Delete both product and category
                       </div>
                       <p className="text-[12.5px] text-danger/80 m-0 mt-0.5">
                         Removes <strong className="font-semibold">{product.name}</strong> and permanently deletes the category &ldquo;{categoryName}&rdquo;.
                       </p>
                     </div>
-                    <span className="shrink-0 text-danger font-bold text-[16px]">
+                    <span className="shrink-0 text-danger font-bold text-base">
                       &times;
                     </span>
                   </div>
@@ -314,7 +341,7 @@ function DeleteProductModalInner({
                   data-testid={`select-variant-delete-${variant.size}`}
                 >
                   <div>
-                    <div className="text-[14px] font-semibold text-text-primary group-hover:text-danger transition-colors">
+                    <div className="text-sm font-semibold text-text-primary group-hover:text-danger transition-colors">
                       {getSizeLabel(variant.size)}
                     </div>
                     <div className="text-[12.5px] text-text-muted mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
@@ -357,13 +384,13 @@ function DeleteProductModalInner({
                 <line x1="12" y1="17" x2="12.01" y2="17" />
               </svg>
               <div className="flex flex-col gap-1">
-                <p className="text-[14px] font-semibold text-text-primary m-0 leading-snug">
+                <p className="text-sm font-semibold text-text-primary m-0 leading-snug">
                   {confirmCopy.headline}
                 </p>
                 <p className="text-[13px] text-text-secondary m-0 leading-relaxed">
                   {confirmCopy.description}
                 </p>
-                <p className="text-[12px] text-danger font-medium m-0 mt-1">
+                <p className="text-xs text-danger font-medium m-0 mt-1">
                   This action cannot be undone.
                 </p>
               </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useTransition } from 'react';
+import React, { useState, useMemo, useRef, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { CustomerWithRollup } from '@/lib/customers/customer-contracts';
@@ -19,6 +19,10 @@ export interface NewSaleWizardProps {
   initialCustomerId?: string;
 }
 
+interface SaleLineRowState extends SaleLineInput {
+  clientKey: string;
+}
+
 export function NewSaleWizard({
   customers,
   products,
@@ -27,14 +31,16 @@ export function NewSaleWizard({
   const router = useRouter();
   const { showToast } = useToast();
   const [isPending, startTransition] = useTransition();
+  const nextLineKeyRef = useRef(1);
 
   // Find default product and variant
   const defaultProduct = products[0];
   const defaultVariant = defaultProduct?.variants.find((v: ProductVariantDTO) => v.size === '1L') || defaultProduct?.variants[0];
 
   const [customerId, setCustomerId] = useState<string>(initialCustomerId);
-  const [lines, setLines] = useState<SaleLineInput[]>([
+  const [lines, setLines] = useState<SaleLineRowState[]>([
     {
+      clientKey: 'line-0',
       productId: defaultProduct?.id || 'prod-toyo',
       variantId: defaultVariant?.id || 'toyo-1L',
       size: defaultVariant?.size || '1L',
@@ -63,7 +69,7 @@ export function NewSaleWizard({
 
   // Compute live financial summary & stock validation
   const summary = useMemo(() => {
-    const numPaid = parseFloat(amountPaidInput) || 0;
+    const numPaid = Number.parseFloat(amountPaidInput) || 0;
     const customerBalance = customers.find((c) => c.id === customerId)?.debt_balance ?? 0;
     return calculateSaleSummary(
       lines,
@@ -80,9 +86,13 @@ export function NewSaleWizard({
     const nextVar = nextProd?.variants[0];
     if (!nextProd || !nextVar) return;
 
+    const key = `line-${nextLineKeyRef.current}`;
+    nextLineKeyRef.current += 1;
+
     setLines((prev) => [
       ...prev,
       {
+        clientKey: key,
         productId: nextProd.id,
         variantId: nextVar.id,
         size: nextVar.size,
@@ -132,13 +142,23 @@ export function NewSaleWizard({
     if (!summary.isValid || isPending) return;
 
     startTransition(async () => {
+      const sanitizedLines: SaleLineInput[] = lines.map(
+        ({ productId, variantId, size, quantity, unitPrice, unitCost }) => ({
+          productId,
+          variantId,
+          size,
+          quantity,
+          unitPrice,
+          unitCost,
+        })
+      );
       const payload = {
         customerId,
-        lines,
+        lines: sanitizedLines,
         paymentStatus,
         amountPaid:
           paymentStatus === 'Partially Paid'
-            ? parseFloat(amountPaidInput) || 0
+            ? Number.parseFloat(amountPaidInput) || 0
             : summary.amountPaid,
         orderStatus,
       };
@@ -160,10 +180,10 @@ export function NewSaleWizard({
       {/* Left Column: Customer & Line Items */}
       <div className="flex flex-col gap-5">
         {/* Customer Select Card (Fulfills Scenario 4 & ARL-10 pre-selection) */}
-        <section className="bg-bg-surface border border-border rounded-[var(--r)] shadow-xs p-5">
+        <section className="bg-bg-surface border border-border rounded-(--r) shadow-xs p-5">
           <label
             htmlFor="customer-select-input"
-            className="block text-[14px] font-semibold text-text-primary mb-1.5"
+            className="block text-sm font-semibold text-text-primary mb-1.5"
           >
             Customer
           </label>
@@ -172,7 +192,7 @@ export function NewSaleWizard({
               id="customer-select-input"
               value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
-              className="w-full sm:max-w-md px-3 py-2 rounded-[var(--r)] bg-bg-input border border-border focus:border-border-focus text-text-primary text-[14.5px] outline-none transition-colors"
+              className="w-full sm:max-w-md px-3 py-2 rounded-(--r) bg-bg-input border border-border focus:border-border-focus text-text-primary text-[14.5px] outline-hidden transition-colors"
             >
               <option value="">Choose a customer</option>
               {customers.map((c) => (
@@ -195,7 +215,7 @@ export function NewSaleWizard({
 
           {selectedCustomer && (
             <div className="mt-3.5 space-y-2.5">
-              <div className="p-3 rounded-[var(--r)] bg-bg-muted border border-border/60 flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
+              <div className="p-3 rounded-(--r) bg-bg-muted border border-border/60 flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
                 <div>
                   <span className="font-semibold text-text-primary">{selectedCustomer.name}</span>
                   <span className="text-text-muted ml-2">
@@ -215,7 +235,7 @@ export function NewSaleWizard({
               {selectedCustomer.debt_balance > 0 && (
                 <div
                   role="alert"
-                  className="p-3 rounded-[var(--r)] bg-danger-light border border-danger-border flex flex-wrap items-center justify-between gap-2 text-[13.5px] text-danger"
+                  className="p-3 rounded-(--r) bg-danger-light border border-danger-border flex flex-wrap items-center justify-between gap-2 text-[13.5px] text-danger"
                 >
                   <span className="font-medium">
                     Cannot create a new order while {selectedCustomer.name} has an outstanding
@@ -235,13 +255,13 @@ export function NewSaleWizard({
         </section>
 
         {/* Line Items Card */}
-        <section className="bg-bg-surface border border-border rounded-[var(--r)] shadow-xs overflow-hidden">
+        <section className="bg-bg-surface border border-border rounded-(--r) shadow-xs overflow-hidden">
           <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <h2 className="text-[17px] font-bold text-text-primary m-0">Items</h2>
             <button
               type="button"
               onClick={handleAddLine}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--r)] bg-bg-muted hover:bg-bg-hover text-text-primary text-[13.5px] font-semibold border border-border transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-(--r) bg-bg-muted hover:bg-bg-hover text-text-primary text-[13.5px] font-semibold border border-border transition-colors shadow-xs"
             >
               <svg
                 className="w-4 h-4 text-text-primary"
@@ -260,7 +280,7 @@ export function NewSaleWizard({
           <div>
             {lines.map((line, idx) => (
               <SaleLineItemRow
-                key={`line-${idx}-${line.variantId}`}
+                key={line.clientKey}
                 index={idx}
                 line={line}
                 products={products}
