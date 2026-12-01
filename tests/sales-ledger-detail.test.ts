@@ -228,6 +228,15 @@ describe('Feature ARL-15: Sales Transaction Ledger, Detail View & Status Manager
       assert.equal(resExcess.success, false);
       assert.ok(resExcess.error?.includes('Enter an amount between ₱1'));
 
+      // Payment equal to total (makes balance 0)
+      const resEqual = await saleService.updateSalePayment(sale.id, 'Partially Paid', 1340);
+      assert.equal(resEqual.success, false);
+      assert.ok(resEqual.error?.includes('Enter an amount between ₱1'));
+
+      // Payment rounding to total (makes balance 0)
+      const resRoundingToZero = await saleService.updateSalePayment(sale.id, 'Partially Paid', 1339.999);
+      assert.equal(resRoundingToZero.success, false);
+
       // Negative payment
       const resNeg = await saleService.updateSalePayment(sale.id, 'Partially Paid', -10);
       assert.equal(resNeg.success, false);

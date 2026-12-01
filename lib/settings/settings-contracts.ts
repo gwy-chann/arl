@@ -12,7 +12,12 @@ export const reminderSettingsSchema = z.object({
     .string()
     .trim()
     .min(7, 'Admin mobile number is required')
-    .max(25, 'Admin mobile number is too long'),
+    .max(25, 'Admin mobile number is too long')
+    .regex(/^\+?[\d\s-]+$/, 'Admin mobile number must only contain digits')
+    .refine(
+      (val) => /^(09|\+639)\d{9}$/.test(val.replaceAll(/[\s-]/g, '')),
+      'Enter a valid Philippine mobile number (e.g., 0917 555 0142 or +639175550142)'
+    ),
   notification_channel: z.literal('SMS').default('SMS'),
   notify_customer_sms: z.boolean().default(false),
   customer_sms_template: z.string().nullable().optional(),

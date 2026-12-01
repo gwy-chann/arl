@@ -101,6 +101,20 @@ describe('Feature ARL-21: System Settings & Admin Security', () => {
         notification_channel: 'SMS',
       });
       assert.equal(invalidMobile.success, false);
+
+      const lettersInMobile = reminderSettingsSchema.safeParse({
+        reminder_days: 5,
+        admin_mobile: '0917abc0142',
+        notification_channel: 'SMS',
+      });
+      assert.equal(lettersInMobile.success, false);
+
+      const tooManyDigitsMobile = reminderSettingsSchema.safeParse({
+        reminder_days: 5,
+        admin_mobile: '093113947621',
+        notification_channel: 'SMS',
+      });
+      assert.equal(tooManyDigitsMobile.success, false);
     });
   });
 

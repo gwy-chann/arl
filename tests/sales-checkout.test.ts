@@ -56,8 +56,8 @@ describe('Feature ARL-14: POS-Style Multi-Line Checkout Wizard with Stock Valida
         },
       ];
 
-      // Pure calculation summary test
-      const summary = calculateSaleSummary(lines, 'Paid', 0, 'k2', {
+      // Pure calculation summary test (k3 has ₱0 balance)
+      const summary = calculateSaleSummary(lines, 'Paid', 0, 'k3', {
         'patis-gal': 14,
         'toyo-gal': 17,
       });
@@ -72,7 +72,7 @@ describe('Feature ARL-14: POS-Style Multi-Line Checkout Wizard with Stock Valida
 
       // Execute atomic transaction
       const result = await saleService.createSaleTransaction({
-        customerId: 'k2', // Mang Tonyo
+        customerId: 'k3', // Lola Remedios Eatery (₱0 balance)
         lines,
         paymentStatus: 'Paid',
         amountPaid: 560,
@@ -99,8 +99,8 @@ describe('Feature ARL-14: POS-Style Multi-Line Checkout Wizard with Stock Valida
     it('computes ₱700 remaining balance and increases customer debt balance by ₱700 upon saving', async () => {
       const saleService = new SaleService(null);
 
-      // Retrieve Mang Tonyo initial debt
-      const initialCust = await getCustomerById('k2');
+      // Retrieve Lola Remedios initial debt (₱0)
+      const initialCust = await getCustomerById('k3');
       assert.ok(initialCust);
       const initialDebt = initialCust.debt_balance;
 
@@ -123,7 +123,7 @@ describe('Feature ARL-14: POS-Style Multi-Line Checkout Wizard with Stock Valida
         },
       ];
       // Total: 6 * 160 = 960 + 5 * 48 = 240 -> total = 1200.00!
-      const summary = calculateSaleSummary(lines, 'Partially Paid', 500, 'k2', {
+      const summary = calculateSaleSummary(lines, 'Partially Paid', 500, 'k3', {
         'toyo-gal': 17,
         'suka-1L': 34,
       });
@@ -135,7 +135,7 @@ describe('Feature ARL-14: POS-Style Multi-Line Checkout Wizard with Stock Valida
 
       // Save sale
       const result = await saleService.createSaleTransaction({
-        customerId: 'k2',
+        customerId: 'k3',
         lines,
         paymentStatus: 'Partially Paid',
         amountPaid: 500,
@@ -146,7 +146,7 @@ describe('Feature ARL-14: POS-Style Multi-Line Checkout Wizard with Stock Valida
       assert.equal(result.sale?.balance, 700);
 
       // Check customer debt increased by 700
-      const updatedCust = await getCustomerById('k2');
+      const updatedCust = await getCustomerById('k3');
       assert.ok(updatedCust);
       assert.equal(updatedCust.debt_balance, initialDebt + 700);
     });
@@ -258,6 +258,115 @@ describe('Feature ARL-14: POS-Style Multi-Line Checkout Wizard with Stock Valida
       assert.equal(summary.amountPaid, 0);
       assert.equal(summary.remainingBalance, 150);
       assert.equal(summary.isValid, true);
+    });
+  });
+
+  describe('Scenario 5: Customer outstanding balance restriction', () => {
+    it('flags customer balance error in calculateSaleSummary when customer has debt > 0', () => {
+      const lines: SaleLineInput[] = [
+        {
+          productId: 'prod-toyo',
+          variantId: 'toyo-1L',
+          size: '1L',
+          quantity: 1,
+          unitPrice: 50,
+          unitCost: 38,
+        },
+      ];
+
+      const summary = calculateSaleSummary(lines, 'Paid', 0, 'k2', { 'toyo-1L': 58 }, 240);
+      assert.equal(summary.hasCustomerBalanceError, true);
+      assert.equal(summary.isValid, false);
+    });
+
+    it('blocks createSaleTransaction when customer has an existing unpaid balance and leaves stock untouched', async () => {
+      const productService = new ProductService(null);
+      const saleService = new SaleService(null);
+
+      const stockBefore = (await productService.getVariantById('toyo-1L'))?.variant.stock_quantity;
+
+      const result = await saleService.createSaleTransaction({
+        customerId: 'k2', // Mang Tonyo has ₱240 balance
+        lines: [
+          {
+            productId: 'prod-toyo',
+            variantId: 'toyo-1L',
+            size: '1L',
+            quantity: 2,
+            unitPrice: 50,
+            unitCost: 38,
+          },
+        ],
+        paymentStatus: 'Paid',
+        amountPaid: 100,
+        orderStatus: 'Pending',
+      });
+
+      assert.equal(result.success, false);
+      assert.ok(result.error?.toLowerCase().includes('outstanding balance'));
+
+      const stockAfter = (await productService.getVariantById('toyo-1L'))?.variant.stock_quantity;
+      assert.equal(stockAfter, stockBefore, 'Stock must not be decremented on rejected order');
+    });
+  });
+
+  describe('Scenario 6: Partial payment bounds validation', () => {
+    it('rejects Partially Paid when amount equals or exceeds total (balance becomes 0) or is <= 0', async () => {
+      const productService = new ProductService(null);
+      const saleService = new SaleService(null);
+
+      const lines: SaleLineInput[] = [
+        {
+          productId: 'prod-toyo',
+          variantId: 'toyo-1L',
+          size: '1L',
+          quantity: 2, // total = 100
+          unitPrice: 50,
+          unitCost: 38,
+        },
+      ];
+
+      // Equal to total (makes balance 0)
+      const equalSummary = calculateSaleSummary(lines, 'Partially Paid', 100, 'k3', { 'toyo-1L': 58 });
+      assert.equal(equalSummary.hasPartialPaymentError, true);
+      assert.equal(equalSummary.remainingBalance, 0);
+      assert.equal(equalSummary.isValid, false);
+
+      // Exceeding total (makes balance 0)
+      const exceedSummary = calculateSaleSummary(lines, 'Partially Paid', 150, 'k3', { 'toyo-1L': 58 });
+      assert.equal(exceedSummary.hasPartialPaymentError, true);
+      assert.equal(exceedSummary.remainingBalance, 0);
+      assert.equal(exceedSummary.isValid, false);
+
+      // Zero amount
+      const zeroSummary = calculateSaleSummary(lines, 'Partially Paid', 0, 'k3', { 'toyo-1L': 58 });
+      assert.equal(zeroSummary.hasPartialPaymentError, true);
+      assert.equal(zeroSummary.isValid, false);
+
+      // Server-side rejection for exceeding amount without decrementing stock
+      const stockBefore = (await productService.getVariantById('toyo-1L'))?.variant.stock_quantity;
+      const exceedResult = await saleService.createSaleTransaction({
+        customerId: 'k3',
+        lines,
+        paymentStatus: 'Partially Paid',
+        amountPaid: 150,
+        orderStatus: 'Pending',
+      });
+      assert.equal(exceedResult.success, false);
+      assert.ok(exceedResult.error?.toLowerCase().includes('partial payment'));
+
+      // Server-side rejection for exact total (balance 0)
+      const equalResult = await saleService.createSaleTransaction({
+        customerId: 'k3',
+        lines,
+        paymentStatus: 'Partially Paid',
+        amountPaid: 100,
+        orderStatus: 'Pending',
+      });
+      assert.equal(equalResult.success, false);
+
+      const stockAfter = (await productService.getVariantById('toyo-1L'))?.variant.stock_quantity;
+      assert.equal(stockAfter, stockBefore, 'Stock must not be decremented on invalid partial payment');
     });
   });
 });

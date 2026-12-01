@@ -16,6 +16,7 @@ import {
   recordCustomerSale,
   updateCustomerSalePayment,
   getCustomerDirectory,
+  getCustomerById,
   formatPeso,
 } from '../customers/customer-service.ts';
 import { getSystemSettings } from '../settings/settings-service.ts';
@@ -96,7 +97,8 @@ export function calculateSaleSummary(
   paymentStatus: PaymentStatus,
   inputAmountPaid: number,
   customerId?: string,
-  variantStockMap?: Record<string, number>
+  variantStockMap?: Record<string, number>,
+  customerBalance = 0
 ): SaleCalculationSummary {
   const lineErrors: Record<number, string> = {};
   let totalItems = 0;
@@ -131,20 +133,44 @@ export function calculateSaleSummary(
   grossProfit = Math.round((grossProfit + Number.EPSILON) * 100) / 100;
 
   let amountPaid = 0;
+  let hasPartialPaymentError = false;
+  let partialPaymentError: string | null = null;
+
   if (paymentStatus === 'Paid') {
     amountPaid = grandTotal;
   } else if (paymentStatus === 'Not Yet Paid') {
     amountPaid = 0;
   } else if (paymentStatus === 'Partially Paid') {
-    amountPaid = Math.max(0, Math.min(Number(inputAmountPaid) || 0, grandTotal));
-    amountPaid = Math.round((amountPaid + Number.EPSILON) * 100) / 100;
+    const parsedInput = Number(inputAmountPaid);
+    const roundedInput = Number.isNaN(parsedInput)
+      ? 0
+      : Math.round((parsedInput + Number.EPSILON) * 100) / 100;
+    const candidateRemaining = Math.round((grandTotal - roundedInput + Number.EPSILON) * 100) / 100;
+
+    if (Number.isNaN(parsedInput) || roundedInput <= 0) {
+      hasPartialPaymentError = true;
+      partialPaymentError = `Enter a partial payment greater than ₱0.00 and less than ${formatPeso(grandTotal)}.`;
+      amountPaid = 0;
+    } else if (roundedInput >= grandTotal || candidateRemaining <= 0) {
+      hasPartialPaymentError = true;
+      partialPaymentError = `Partial payment cannot equal or exceed the total (${formatPeso(grandTotal)}). Select "Paid" for full payment.`;
+      amountPaid = roundedInput;
+    } else {
+      amountPaid = roundedInput;
+    }
   }
 
   const remainingBalance = Math.max(0, Math.round((grandTotal - amountPaid + Number.EPSILON) * 100) / 100);
+  const hasCustomerBalanceError = Number(customerBalance) > 0;
 
   const isCustomerValid = Boolean(customerId && customerId.trim() !== '');
   const isLinesValid = lines.length > 0 && lines.every((l) => l.quantity > 0 && l.variantId);
-  const isValid = !hasStockError && isCustomerValid && isLinesValid;
+  const isValid =
+    !hasStockError &&
+    !hasCustomerBalanceError &&
+    !hasPartialPaymentError &&
+    isCustomerValid &&
+    isLinesValid;
 
   return {
     totalItems,
@@ -153,6 +179,9 @@ export function calculateSaleSummary(
     amountPaid,
     remainingBalance,
     hasStockError,
+    hasCustomerBalanceError,
+    hasPartialPaymentError,
+    partialPaymentError,
     isValid,
     lineErrors,
   };
@@ -586,13 +615,20 @@ export class SaleService {
       newAmountPaid = 0;
     } else if (paymentStatus === 'Partially Paid') {
       const parsedAmount = Number(amountPaid);
-      if (Number.isNaN(parsedAmount) || parsedAmount <= 0 || parsedAmount >= sale.total_amount) {
+      const roundedAmount = Math.round((parsedAmount + Number.EPSILON) * 100) / 100;
+      const resultingBalance = Math.round((sale.total_amount - roundedAmount + Number.EPSILON) * 100) / 100;
+      if (
+        Number.isNaN(parsedAmount) ||
+        roundedAmount <= 0 ||
+        roundedAmount >= sale.total_amount ||
+        resultingBalance <= 0
+      ) {
         return {
           success: false,
-          error: `Enter an amount between ₱1 and ${formatPeso(sale.total_amount - 1)}`,
+          error: `Enter an amount between ₱1 and ${formatPeso(sale.total_amount - 1)} (remaining balance must be greater than ₱0.00; select "Paid" for full payment).`,
         };
       }
-      newAmountPaid = Math.round((parsedAmount + Number.EPSILON) * 100) / 100;
+      newAmountPaid = roundedAmount;
     }
 
     const newBalance = Math.max(0, Math.round((sale.total_amount - newAmountPaid + Number.EPSILON) * 100) / 100);
@@ -761,6 +797,16 @@ export class SaleService {
 
     const { customerId, lines, paymentStatus, amountPaid: rawAmountPaid, orderStatus } = validated.data;
 
+    // 0. Block new order creation if customer has an existing unpaid balance
+    const customer = await getCustomerById(customerId, this.supabase);
+    const customerBalance = customer?.debt_balance ?? 0;
+    if (customer && customerBalance > 0) {
+      return {
+        success: false,
+        error: `Cannot create new order: ${customer.name} has an outstanding balance of ${formatPeso(customerBalance)}. Please settle their balance first.`,
+      };
+    }
+
     // 1. Validate live inventory stock for all lines
     const stockMap: Record<string, number> = {};
     for (const line of lines) {
@@ -774,13 +820,28 @@ export class SaleService {
       stockMap[line.variantId] = match.variant.stock_quantity;
     }
 
-    const summary = calculateSaleSummary(lines, paymentStatus, rawAmountPaid, customerId, stockMap);
+    const summary = calculateSaleSummary(
+      lines,
+      paymentStatus,
+      rawAmountPaid,
+      customerId,
+      stockMap,
+      customerBalance
+    );
     if (!summary.isValid) {
+      let errorMessage = 'Please complete all required fields.';
+      if (summary.hasCustomerBalanceError) {
+        errorMessage = `Cannot create new order: customer has an outstanding balance of ${formatPeso(customerBalance)}. Please settle their balance first.`;
+      } else if (summary.hasPartialPaymentError) {
+        errorMessage =
+          summary.partialPaymentError ||
+          'Partial payment must be greater than ₱0.00 and less than the total amount.';
+      } else if (summary.hasStockError) {
+        errorMessage = 'Cannot complete sale: one or more items exceed warehouse stock.';
+      }
       return {
         success: false,
-        error: summary.hasStockError
-          ? 'Cannot complete sale: one or more items exceed warehouse stock.'
-          : 'Please complete all required fields.',
+        error: errorMessage,
       };
     }
 

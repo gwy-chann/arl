@@ -38,11 +38,14 @@ const ChatRequestSchema = z.object({
 
 interface GeminiPart {
   text?: string;
+  thoughtSignature?: string;
   functionCall?: {
+    id?: string;
     name: string;
     args: Record<string, unknown>;
   };
   functionResponse?: {
+    id?: string;
     name: string;
     response: Record<string, unknown>;
   };
@@ -408,12 +411,15 @@ async function safelyExecuteTool(
   }
 }
 
+const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
+
 async function executeGeminiChatLoop(
   apiKey: string,
   messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>,
   supabase: SupabaseClient | null
 ): Promise<Response> {
-  const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   const prunedMessages = pruneConversationHistory(messages, 6);
   const contents: GeminiContent[] = prunedMessages.map((m) => ({
     role: m.role === 'user' ? 'user' : 'model',
@@ -437,29 +443,33 @@ async function executeGeminiChatLoop(
     const candidate = responseData.candidates?.[0];
     const modelParts = candidate?.content?.parts || [];
 
-    const functionCallPart = modelParts.find((p) => p.functionCall);
+    const functionCallParts = modelParts.filter((p) => p.functionCall);
 
-    if (functionCallPart?.functionCall) {
-      const { name, args } = functionCallPart.functionCall;
-      executedTools.push(name);
+    if (functionCallParts.length > 0) {
+      const functionResponseParts: GeminiPart[] = [];
 
-      const toolResult = await safelyExecuteTool(name, args, supabase);
+      for (const part of functionCallParts) {
+        const { name, args, id } = part.functionCall!;
+        executedTools.push(name);
+
+        const toolResult = await safelyExecuteTool(name, args || {}, supabase);
+        functionResponseParts.push({
+          functionResponse: {
+            ...(id ? { id } : {}),
+            name,
+            response: { result: toolResult as Record<string, unknown> },
+          },
+        });
+      }
 
       contents.push(
         {
           role: 'model',
-          parts: [{ functionCall: { name, args } }],
+          parts: modelParts,
         },
         {
-          role: 'function',
-          parts: [
-            {
-              functionResponse: {
-                name,
-                response: { result: toolResult as Record<string, unknown> },
-              },
-            },
-          ],
+          role: 'user',
+          parts: functionResponseParts,
         }
       );
       continue;
