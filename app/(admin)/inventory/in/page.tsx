@@ -37,7 +37,7 @@ export default async function StockInPage({ searchParams }: StockInPageProps) {
   const stockService = new StockService(supabase);
 
   const [variants, recentMovements] = await Promise.all([
-    stockService.listVariantsForStock(),
+    stockService.listVariantsForStock({ prioritizeLowStock: true }),
     stockService.getRecentMovements('In', 5),
   ]);
 

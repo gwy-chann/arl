@@ -125,12 +125,12 @@ export function LowStockTable({ initialVariants }: Readonly<LowStockTableProps>)
 
       {/* Footer Guidance Note */}
       <p className="text-text-muted text-[13.5px] mt-3">
-        Change thresholds under{' '}
+        Change minimum stock thresholds by editing a product under{' '}
         <Link
-          href="/settings/stock"
+          href="/products"
           className="text-primary hover:underline font-medium"
         >
-          Settings, Minimum stock levels
+          Products
         </Link>
         .
       </p>

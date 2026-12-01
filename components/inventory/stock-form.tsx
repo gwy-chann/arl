@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { InventoryTabs } from './inventory-tabs';
@@ -9,6 +9,7 @@ import {
   STOCK_IN_REASONS,
   STOCK_OUT_REASONS,
   formatInsufficientStockToast,
+  prioritizeLowStockVariants,
   type StockMovementDisplayItem,
 } from '@/lib/inventory/stock-contracts';
 import { recordStockMovementAction } from '@/lib/inventory/stock-actions';
@@ -32,10 +33,25 @@ export function StockForm({
   const { showToast } = useToast();
   const [isPending, startTransition] = useTransition();
 
+  const orderedVariants = useMemo(
+    () => (isIn ? prioritizeLowStockVariants(variants) : variants),
+    [isIn, variants]
+  );
+
+  const lowStockVariants = useMemo(
+    () => (isIn ? orderedVariants.filter((v) => v.is_low_stock) : []),
+    [isIn, orderedVariants]
+  );
+
+  const otherVariants = useMemo(
+    () => (isIn ? orderedVariants.filter((v) => !v.is_low_stock) : orderedVariants),
+    [isIn, orderedVariants]
+  );
+
   const defaultVariantId =
-    initialVariantId && variants.some((v) => v.id === initialVariantId)
+    initialVariantId && orderedVariants.some((v) => v.id === initialVariantId)
       ? initialVariantId
-      : variants[0]?.id || '';
+      : orderedVariants[0]?.id || '';
 
   const reasons = isIn ? STOCK_IN_REASONS : STOCK_OUT_REASONS;
 
@@ -50,7 +66,17 @@ export function StockForm({
     year: 'numeric',
   });
 
-  const selectedVariant = variants.find((v) => v.id === selectedVariantId);
+  const selectedVariant = orderedVariants.find((v) => v.id === selectedVariantId);
+
+  const formatOptionLabel = (v: VariantStockOption) => {
+    if (isIn && v.stock_quantity === 0) {
+      return `${v.product_name} - ${v.size_label} (0 in stock — Out of stock)`;
+    }
+    if (isIn && v.is_low_stock) {
+      return `${v.product_name} - ${v.size_label} (${v.stock_quantity} in stock — Low, min ${v.min_stock_level})`;
+    }
+    return `${v.product_name} - ${v.size_label} (${v.stock_quantity} in stock)`;
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,15 +152,45 @@ export function StockForm({
                 id="sv"
                 value={selectedVariantId}
                 onChange={(e) => setSelectedVariantId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-[var(--r)] bg-bg-input border border-border text-text-primary text-[14.5px] focus:outline-hidden focus:border-border-focus"
+                className="w-full px-3.5 py-2.5 rounded-(--r) bg-bg-input border border-border text-text-primary text-[14.5px] focus:outline-hidden focus:border-border-focus"
                 required
               >
-                {variants.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.product_name} - {v.size_label} ({v.stock_quantity} in stock)
-                  </option>
-                ))}
+                {isIn && lowStockVariants.length > 0 && otherVariants.length > 0 ? (
+                  <>
+                    <optgroup label="Low stock">
+                      {lowStockVariants.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {formatOptionLabel(v)}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Other products">
+                      {otherVariants.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {formatOptionLabel(v)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </>
+                ) : (
+                  orderedVariants.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {formatOptionLabel(v)}
+                    </option>
+                  ))
+                )}
               </select>
+              {isIn && selectedVariant?.is_low_stock && (
+                <p
+                  className={`text-[12.5px] font-medium mt-1.5 m-0 ${
+                    selectedVariant.stock_quantity === 0 ? 'text-danger' : 'text-accent'
+                  }`}
+                >
+                  {selectedVariant.stock_quantity === 0
+                    ? `Out of stock (minimum ${selectedVariant.min_stock_level}).`
+                    : `Low stock: ${selectedVariant.stock_quantity} in stock (minimum ${selectedVariant.min_stock_level}).`}
+                </p>
+              )}
             </div>
 
             {/* Quantity and Date Grid */}

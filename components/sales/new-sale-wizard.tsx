@@ -59,13 +59,21 @@ export function NewSaleWizard({
     return map;
   }, [products]);
 
+  const selectedCustomer = customers.find((c) => c.id === customerId);
+
   // Compute live financial summary & stock validation
   const summary = useMemo(() => {
     const numPaid = parseFloat(amountPaidInput) || 0;
-    return calculateSaleSummary(lines, paymentStatus, numPaid, customerId, variantStockMap);
-  }, [lines, paymentStatus, amountPaidInput, customerId, variantStockMap]);
-
-  const selectedCustomer = customers.find((c) => c.id === customerId);
+    const customerBalance = customers.find((c) => c.id === customerId)?.debt_balance ?? 0;
+    return calculateSaleSummary(
+      lines,
+      paymentStatus,
+      numPaid,
+      customerId,
+      variantStockMap,
+      customerBalance
+    );
+  }, [lines, paymentStatus, amountPaidInput, customerId, variantStockMap, customers]);
 
   const handleAddLine = () => {
     const nextProd = products[0];
@@ -103,6 +111,24 @@ export function NewSaleWizard({
   };
 
   const handleSubmit = () => {
+    if (selectedCustomer && selectedCustomer.debt_balance > 0) {
+      showToast(
+        `Cannot create new order: ${selectedCustomer.name} has an outstanding balance of ${formatPeso(selectedCustomer.debt_balance)}.`,
+        undefined,
+        'danger'
+      );
+      return;
+    }
+
+    if (summary.hasPartialPaymentError) {
+      showToast(
+        summary.partialPaymentError || 'Partial payment must be less than the total amount.',
+        undefined,
+        'danger'
+      );
+      return;
+    }
+
     if (!summary.isValid || isPending) return;
 
     startTransition(async () => {
@@ -110,7 +136,10 @@ export function NewSaleWizard({
         customerId,
         lines,
         paymentStatus,
-        amountPaid: summary.amountPaid,
+        amountPaid:
+          paymentStatus === 'Partially Paid'
+            ? parseFloat(amountPaidInput) || 0
+            : summary.amountPaid,
         orderStatus,
       };
 
@@ -165,20 +194,41 @@ export function NewSaleWizard({
           </div>
 
           {selectedCustomer && (
-            <div className="mt-3.5 p-3 rounded-[var(--r)] bg-bg-muted border border-border/60 flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
-              <div>
-                <span className="font-semibold text-text-primary">{selectedCustomer.name}</span>
-                <span className="text-text-muted ml-2">
-                  {selectedCustomer.phone}
-                  {selectedCustomer.address ? ` · ${selectedCustomer.address}` : ''}
-                </span>
+            <div className="mt-3.5 space-y-2.5">
+              <div className="p-3 rounded-[var(--r)] bg-bg-muted border border-border/60 flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
+                <div>
+                  <span className="font-semibold text-text-primary">{selectedCustomer.name}</span>
+                  <span className="text-text-muted ml-2">
+                    {selectedCustomer.phone}
+                    {selectedCustomer.address ? ` · ${selectedCustomer.address}` : ''}
+                  </span>
+                </div>
+                {selectedCustomer.debt_balance > 0 ? (
+                  <span className="text-danger font-semibold">
+                    Outstanding utang: {formatPeso(selectedCustomer.debt_balance)}
+                  </span>
+                ) : (
+                  <span className="text-success font-medium">Account settled (₱0.00 debt)</span>
+                )}
               </div>
-              {selectedCustomer.debt_balance > 0 ? (
-                <span className="text-danger font-semibold">
-                  Outstanding utang: {formatPeso(selectedCustomer.debt_balance)}
-                </span>
-              ) : (
-                <span className="text-success font-medium">Account settled (₱0.00 debt)</span>
+
+              {selectedCustomer.debt_balance > 0 && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-[var(--r)] bg-danger-light border border-danger-border flex flex-wrap items-center justify-between gap-2 text-[13.5px] text-danger"
+                >
+                  <span className="font-medium">
+                    Cannot create a new order while {selectedCustomer.name} has an outstanding
+                    balance of {formatPeso(selectedCustomer.debt_balance)}. Settle their balance
+                    first.
+                  </span>
+                  <Link
+                    href={`/customers/${selectedCustomer.id}`}
+                    className="font-semibold underline underline-offset-2 hover:opacity-80 whitespace-nowrap"
+                  >
+                    View balance &amp; settle
+                  </Link>
+                </div>
               )}
             </div>
           )}
@@ -235,6 +285,9 @@ export function NewSaleWizard({
         remainingBalance={summary.remainingBalance}
         orderStatus={orderStatus}
         hasCustomer={Boolean(customerId)}
+        hasCustomerBalanceError={summary.hasCustomerBalanceError}
+        hasPartialPaymentError={summary.hasPartialPaymentError}
+        partialPaymentError={summary.partialPaymentError}
         isValid={summary.isValid}
         isSubmitting={isPending}
         onPaymentStatusChange={setPaymentStatus}

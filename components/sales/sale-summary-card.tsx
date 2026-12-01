@@ -13,6 +13,9 @@ export interface SaleSummaryCardProps {
   remainingBalance: number;
   orderStatus: OrderStatus;
   hasCustomer: boolean;
+  hasCustomerBalanceError?: boolean;
+  hasPartialPaymentError?: boolean;
+  partialPaymentError?: string | null;
   isValid: boolean;
   isSubmitting: boolean;
   onPaymentStatusChange: (status: PaymentStatus) => void;
@@ -33,6 +36,9 @@ export function SaleSummaryCard({
   remainingBalance,
   orderStatus,
   hasCustomer,
+  hasCustomerBalanceError = false,
+  hasPartialPaymentError = false,
+  partialPaymentError = null,
   isValid,
   isSubmitting,
   onPaymentStatusChange,
@@ -40,6 +46,11 @@ export function SaleSummaryCard({
   onOrderStatusChange,
   onSubmit,
 }: Readonly<SaleSummaryCardProps>) {
+  const showPartialError =
+    paymentStatus === 'Partially Paid' &&
+    amountPaidInput.trim() !== '' &&
+    hasPartialPaymentError &&
+    Boolean(partialPaymentError);
   return (
     <aside className="bg-bg-surface border border-border rounded-[var(--r)] shadow-xs overflow-hidden sticky top-5">
       <div className="px-5 py-4 border-b border-border">
@@ -114,14 +125,30 @@ export function SaleSummaryCard({
                 id="amount-paid-input"
                 type="number"
                 min="0"
-                max={grandTotal}
+                max={grandTotal > 0 ? Math.max(0, grandTotal - 0.01) : 0}
                 step="any"
                 value={amountPaidInput}
                 onChange={(e) => onAmountPaidChange(e.target.value)}
                 placeholder="0.00"
-                className="w-full pl-7 pr-3 py-2 rounded-[var(--r)] bg-bg-input border border-border focus:border-border-focus text-text-primary text-[14.5px] outline-none transition-colors"
+                aria-invalid={showPartialError}
+                className={`w-full pl-7 pr-3 py-2 rounded-[var(--r)] bg-bg-input border text-text-primary text-[14.5px] outline-none transition-colors ${
+                  showPartialError
+                    ? 'border-danger focus:border-danger'
+                    : 'border-border focus:border-border-focus'
+                }`}
               />
             </div>
+            {showPartialError ? (
+              <p role="alert" className="text-[12.5px] text-danger font-medium m-0">
+                {partialPaymentError}
+              </p>
+            ) : (
+              amountPaidInput.trim() === '' && (
+                <p className="text-[12px] text-text-muted m-0">
+                  Enter an amount less than {formatPeso(grandTotal)}.
+                </p>
+              )
+            )}
           </div>
         )}
 
@@ -180,7 +207,11 @@ export function SaleSummaryCard({
           <p className="text-[12px] text-text-muted mt-2 text-center m-0">
             {!hasCustomer
               ? 'Choose a customer to save.'
-              : 'You can print the receipt after saving.'}
+              : hasCustomerBalanceError
+                ? 'Settle the customer’s outstanding balance before creating a new order.'
+                : hasPartialPaymentError
+                  ? 'Enter a partial payment less than the total amount.'
+                  : 'You can print the receipt after saving.'}
           </p>
         </div>
       </div>

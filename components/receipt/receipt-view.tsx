@@ -20,7 +20,7 @@ export function ReceiptView({ receipt }: Readonly<ReceiptViewProps>) {
         {/* Store Header */}
         <div className="rh text-center border-b border-dashed border-border-subtle pb-3.5 mb-3">
           <b className="text-lg block font-bold text-text-primary">ARLQ Food Condiments Trading</b>
-          <span className="text-text-secondary text-sm">Official Receipt</span>
+          <span className="text-text-secondary text-sm">Acknowledgement Receipt</span>
         </div>
 
         {/* Receipt Metadata */}
@@ -78,8 +78,11 @@ export function ReceiptView({ receipt }: Readonly<ReceiptViewProps>) {
         </div>
 
         {/* Footer Note */}
-        <div className="rf text-center mt-4 text-[13px] text-text-muted">
-          Thank you for your business!
+        <div className="rf text-center mt-4 text-[13px] text-text-muted space-y-1">
+          <p className="m-0">Thank you for your business!</p>
+          <p className="m-0 text-[11px]">
+            For customer &amp; internal reference only — not a BIR Sales Invoice.
+          </p>
         </div>
       </div>
     </div>

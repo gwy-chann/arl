@@ -63,24 +63,47 @@ export function CustomerProfile({ customer }: Readonly<CustomerProfileProps>) {
             </svg>
             Edit
           </Link>
-          <Link
-            href={`/sales/new?customerId=${customer.id}`}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--r)] bg-primary hover:bg-primary-hover text-text-light font-medium text-[14px] shadow-xs transition-colors"
-          >
-            <svg
-              className="w-4 h-4 stroke-current"
-              viewBox="0 0 24 24"
-              fill="none"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          {customer.debt_balance > 0 ? (
+            <button
+              type="button"
+              disabled
+              title="Cannot create new order while customer has an outstanding balance"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--r)] bg-bg-muted text-text-muted border border-border font-medium text-[14px] opacity-60 cursor-not-allowed"
             >
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            New sale
-          </Link>
+              <svg
+                className="w-4 h-4 stroke-current"
+                viewBox="0 0 24 24"
+                fill="none"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              New sale
+            </button>
+          ) : (
+            <Link
+              href={`/sales/new?customerId=${customer.id}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--r)] bg-primary hover:bg-primary-hover text-text-light font-medium text-[14px] shadow-xs transition-colors"
+            >
+              <svg
+                className="w-4 h-4 stroke-current"
+                viewBox="0 0 24 24"
+                fill="none"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              New sale
+            </Link>
+          )}
         </div>
       </div>
 

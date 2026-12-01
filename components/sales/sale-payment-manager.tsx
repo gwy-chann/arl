@@ -31,12 +31,33 @@ export function SalePaymentManager({
     initialPaymentStatus === 'Partially Paid' ? String(initialAmountPaid) : ''
   );
 
-  // Derived display values
+  // Derived display values & partial payment validation
+  const parsedPartial = Number(amountPaidInput);
+  const roundedPartial = Number.isNaN(parsedPartial)
+    ? 0
+    : Math.round((parsedPartial + Number.EPSILON) * 100) / 100;
+  const partialResultingBalance =
+    Math.round((totalAmount - roundedPartial + Number.EPSILON) * 100) / 100;
+
+  const isPartialInvalid =
+    paymentStatus === 'Partially Paid' &&
+    (amountPaidInput.trim() === '' ||
+      Number.isNaN(parsedPartial) ||
+      roundedPartial <= 0 ||
+      roundedPartial >= totalAmount ||
+      partialResultingBalance <= 0);
+
+  const partialErrorMessage =
+    paymentStatus === 'Partially Paid' && amountPaidInput.trim() !== '' && isPartialInvalid
+      ? roundedPartial >= totalAmount || partialResultingBalance <= 0
+        ? `Partial payment cannot equal or exceed the total (${formatPeso(totalAmount)}). Select "Paid" for full payment.`
+        : `Enter an amount greater than ₱0.00 and less than ${formatPeso(totalAmount)}.`
+      : null;
+
   const displayAmountPaid = (() => {
     if (paymentStatus === 'Paid') return totalAmount;
     if (paymentStatus === 'Not Yet Paid') return 0;
-    const parsed = Number(amountPaidInput);
-    return Number.isNaN(parsed) || parsed < 0 ? 0 : Math.min(parsed, totalAmount);
+    return Number.isNaN(parsedPartial) || parsedPartial < 0 ? 0 : roundedPartial;
   })();
 
   const displayBalance = Math.max(0, Math.round((totalAmount - displayAmountPaid + Number.EPSILON) * 100) / 100);
@@ -49,12 +70,14 @@ export function SalePaymentManager({
   };
 
   const handleSavePayment = () => {
-    if (paymentStatus === 'Partially Paid') {
-      const parsed = Number(amountPaidInput);
-      if (Number.isNaN(parsed) || parsed <= 0 || parsed >= totalAmount) {
-        showToast(`Enter an amount between ₱1 and ${formatPeso(totalAmount - 1)}`, 3500, 'danger');
-        return;
-      }
+    if (paymentStatus === 'Partially Paid' && isPartialInvalid) {
+      showToast(
+        partialErrorMessage ||
+          `Enter an amount between ₱1 and ${formatPeso(totalAmount - 1)} (select "Paid" for full payment).`,
+        3500,
+        'danger'
+      );
+      return;
     }
 
     startTransition(async () => {
@@ -136,20 +159,30 @@ export function SalePaymentManager({
               id="sdp"
               type="number"
               min="1"
-              max={totalAmount - 1}
+              max={totalAmount > 0 ? Math.max(0, totalAmount - 0.01) : 0}
               step="any"
               value={amountPaidInput}
               onChange={(e) => setAmountPaidInput(e.target.value)}
               placeholder="0.00"
-              className="w-full px-3 py-2 text-sm bg-bg-input border border-border rounded-lg text-text-primary focus:outline-hidden focus:border-border-focus"
+              aria-invalid={Boolean(partialErrorMessage)}
+              className={`w-full px-3 py-2 text-sm bg-bg-input border rounded-lg text-text-primary focus:outline-hidden ${
+                partialErrorMessage
+                  ? 'border-danger focus:border-danger'
+                  : 'border-border focus:border-border-focus'
+              }`}
             />
+            {partialErrorMessage && (
+              <p role="alert" className="text-xs text-danger font-medium mt-1.5 m-0">
+                {partialErrorMessage}
+              </p>
+            )}
           </div>
         )}
 
         <button
           type="button"
           onClick={handleSavePayment}
-          disabled={isPending}
+          disabled={isPending || isPartialInvalid}
           className="btn w-full mt-2 py-2.5 px-4 bg-primary text-text-light font-semibold rounded-lg hover:bg-primary-hover active:scale-98 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-sm"
         >
           {isPending ? 'Saving...' : 'Save payment'}

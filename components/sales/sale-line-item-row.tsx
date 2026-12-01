@@ -3,6 +3,7 @@
 import React from 'react';
 import type { SaleLineInput, PackagingSize } from '@/lib/sales/sale-contracts';
 import type { ProductWithVariants, ProductVariantDTO } from '@/lib/products/product-service';
+import { getSizeLabel } from '@/specs/006-multi-variant-product-catalog/contracts/product-contracts';
 import { formatPeso } from '@/lib/customers/customer-service';
 
 export interface SaleLineItemRowProps {
@@ -15,12 +16,6 @@ export interface SaleLineItemRowProps {
   onUpdate: <K extends keyof SaleLineInput>(index: number, field: K, value: SaleLineInput[K]) => void;
   onRemove: (index: number) => void;
 }
-
-const SIZE_LABELS: Record<PackagingSize, string> = {
-  '350': '350 ml',
-  '1L': '1 L',
-  gal: '1 gal',
-};
 
 export function SaleLineItemRow({
   index,
@@ -113,7 +108,7 @@ export function SaleLineItemRow({
         >
           {variants.map((v: ProductVariantDTO) => (
             <option key={v.id} value={v.size}>
-              {SIZE_LABELS[v.size as PackagingSize]} · {formatPeso(v.selling_price)}
+              {getSizeLabel(v.size)} · {formatPeso(v.selling_price)}
             </option>
           ))}
         </select>
@@ -144,7 +139,7 @@ export function SaleLineItemRow({
             value={line.quantity}
             onChange={(e) => handleQuantityInput(e.target.value)}
             aria-label="Quantity"
-            className="w-14 h-[38px] border-y border-border bg-bg-input text-text-primary text-center text-[15px] font-semibold outline-none focus:border-border-focus"
+            className="w-14 h-[38px] border-y border-border bg-bg-input text-text-primary text-center text-[15px] font-semibold outline-none focus:border-border-focus [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           />
           <button
             type="button"
