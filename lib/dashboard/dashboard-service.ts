@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SaleService } from '../sales/sale-service.ts';
-import { ProductService } from '../products/product-service.ts';
+import { ProductService, normalizeSizeKey } from '../products/product-service.ts';
 import { getCustomerDirectory } from '../customers/customer-service.ts';
 import { getSystemSettings } from '../settings/settings-service.ts';
 import {
@@ -15,7 +15,7 @@ import {
   computeStockCapacityPercentage,
 } from './dashboard-contracts.ts';
 import type { SaleTransactionDTO } from '../sales/sale-contracts.ts';
-import type { ProductWithVariants, ProductSizeKey } from '../products/product-service.ts';
+import type { ProductWithVariants } from '../products/product-service.ts';
 
 function isSameCalendarDay(d1: Date, d2: Date): boolean {
   return (
@@ -180,7 +180,7 @@ export class DashboardService {
   public buildStockMatrix(products: ProductWithVariants[]): StockMatrixRowDTO[] {
     return products.map((p) => {
       const cells: StockMatrixCellDTO[] = STANDARD_SIZES.map((sizeKey) => {
-        const variant = p.variants.find((v) => v.size === sizeKey);
+        const variant = p.variants.find((v) => normalizeSizeKey(v.size) === sizeKey);
         if (!variant) {
           return {
             variant_id: `${p.id}-${sizeKey}`,
@@ -275,7 +275,7 @@ export class DashboardService {
           lowStockVariants.push({
             id: v.id,
             productName: p.name,
-            sizeLabel: SIZE_LABELS[v.size as ProductSizeKey] || v.size,
+            sizeLabel: SIZE_LABELS[normalizeSizeKey(v.size)] || v.size,
             stock: v.stock_quantity,
             min: v.min_stock_level,
           });

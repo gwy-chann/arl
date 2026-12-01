@@ -385,6 +385,66 @@ describe('Feature ARL-18: Executive Dashboard with KPI Cards, Sales Chart & Urge
       assert.equal(vGal.is_low, false);
       assert.equal(vGal.capacity_percentage, 100);
     });
+
+    it('matches database size labels like "350 ml", "1 L", and "1 gal" via normalizeSizeKey', () => {
+      const mockProducts: ProductWithVariants[] = [
+        {
+          id: 'prod-patis',
+          name: 'Patis',
+          category_id: 'cat-1',
+          created_at: '',
+          updated_at: '',
+          variants: [
+            {
+              id: 'patis-350',
+              product_id: 'prod-patis',
+              size: '350 ml',
+              cost_price: 18,
+              selling_price: 25,
+              unit_profit: 7,
+              stock_quantity: 10,
+              min_stock_level: 36,
+              created_at: '',
+              updated_at: '',
+            },
+            {
+              id: 'patis-1L',
+              product_id: 'prod-patis',
+              size: '1 L',
+              cost_price: 36,
+              selling_price: 50,
+              unit_profit: 14,
+              stock_quantity: 42,
+              min_stock_level: 20,
+              created_at: '',
+              updated_at: '',
+            },
+            {
+              id: 'patis-gal',
+              product_id: 'prod-patis',
+              size: '1 gal',
+              cost_price: 160,
+              selling_price: 200,
+              unit_profit: 40,
+              stock_quantity: 15,
+              min_stock_level: 10,
+              created_at: '',
+              updated_at: '',
+            },
+          ],
+        },
+      ];
+
+      const matrix = service.buildStockMatrix(mockProducts);
+      const [v350, v1L, vGal] = matrix[0].variants;
+
+      assert.equal(v350.stock_quantity, 10);
+      assert.equal(v350.is_low, true);
+      assert.equal(v1L.stock_quantity, 42);
+      assert.equal(v1L.is_low, false);
+      assert.equal(vGal.stock_quantity, 15);
+      assert.equal(vGal.is_low, false);
+    });
   });
 
   describe('Scenario 4: Urgent Notice Stream Action Navigation', () => {

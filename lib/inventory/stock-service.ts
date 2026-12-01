@@ -17,6 +17,7 @@ import {
   formatStockInSuccessToast,
   formatStockOutSuccessToast,
   formatInsufficientStockToast,
+  prioritizeLowStockVariants,
   type MovementActionResult,
   type MovementType,
   type StockMovementDTO,
@@ -165,6 +166,8 @@ export interface VariantStockOption {
   size_label: string;
   variant_label: string;
   stock_quantity: number;
+  min_stock_level: number;
+  is_low_stock: boolean;
   selector_label: string;
 }
 
@@ -382,27 +385,36 @@ export class StockService {
   /**
    * Retrieves selectable variants with current live stock for the Stock In/Out forms.
    */
-  async listVariantsForStock(): Promise<VariantStockOption[]> {
+  async listVariantsForStock(options?: {
+    prioritizeLowStock?: boolean;
+  }): Promise<VariantStockOption[]> {
     const products = await this.productService.getProducts();
-    const options: VariantStockOption[] = [];
+    const variantOptions: VariantStockOption[] = [];
 
     for (const p of products) {
       for (const v of p.variants) {
         const sizeLabel = getSizeLabel(v.size);
         const variantLabel = formatMovementVariantLabel(p.name, sizeLabel);
-        options.push({
+        const isLowStock = v.stock_quantity <= v.min_stock_level;
+        variantOptions.push({
           id: v.id,
           product_name: p.name,
           size: v.size,
           size_label: sizeLabel,
           variant_label: variantLabel,
           stock_quantity: v.stock_quantity,
+          min_stock_level: v.min_stock_level,
+          is_low_stock: isLowStock,
           selector_label: `${variantLabel} (${v.stock_quantity} in stock)`,
         });
       }
     }
 
-    return options;
+    if (options?.prioritizeLowStock) {
+      return prioritizeLowStockVariants(variantOptions);
+    }
+
+    return variantOptions;
   }
 
   /**

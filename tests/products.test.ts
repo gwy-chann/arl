@@ -266,6 +266,54 @@ describe('Feature ARL-8: Multi-Variant Product Catalog & Pricing Engine', () => 
       assert.ok(deletedTables.includes('product_variants'), 'Must clean up product_variants');
       assert.ok(deletedTables.includes('products'), 'Must clean up products');
     });
+
+    test('deletes a single variant while keeping the product and its remaining variants intact', async () => {
+      const service = new ProductService();
+      const products = await service.getProducts();
+      const toyo = products.find((p) => p.name === 'Toyo');
+      assert.ok(toyo);
+      assert.equal(toyo.variants.length, 3);
+
+      const variantToRemove = toyo.variants.find((v) => v.size === '350');
+      assert.ok(variantToRemove);
+
+      const res = await service.deleteVariant(toyo.id, variantToRemove.id);
+      assert.equal(res.success, true);
+      assert.equal(res.deletedVariantId, variantToRemove.id);
+
+      const after = await service.getProductById(toyo.id);
+      assert.ok(after, 'Product must still exist after deleting a single variant');
+      assert.equal(after.variants.length, 2);
+      assert.equal(after.variants.some((v) => v.id === variantToRemove.id), false);
+    });
+
+    test('deleteVariant cleans up stock_movements, sale_items, and product_variants in Supabase', async () => {
+      const deletedTables: string[] = [];
+      const mockSupabase = {
+        from(tableName: string) {
+          return {
+            delete() {
+              deletedTables.push(tableName);
+              return {
+                eq() {
+                  return Promise.resolve({ error: null });
+                },
+              };
+            },
+          };
+        },
+      } as unknown as import('@supabase/supabase-js').SupabaseClient;
+
+      const service = new ProductService(mockSupabase);
+      const prodUuid = '00000000-0000-0000-0000-000000000001';
+      const varUuid = '00000000-0000-0000-0000-000000000002';
+      const result = await service.deleteVariant(prodUuid, varUuid);
+      assert.equal(result.success, true);
+      assert.ok(deletedTables.includes('stock_movements'), 'Must clean up stock_movements');
+      assert.ok(deletedTables.includes('sale_items'), 'Must clean up sale_items');
+      assert.ok(deletedTables.includes('product_variants'), 'Must clean up product_variants');
+      assert.equal(deletedTables.includes('products'), false, 'Must NOT delete parent product');
+    });
   });
 
   describe('Product Updates and Formatting', () => {

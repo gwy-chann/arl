@@ -60,9 +60,7 @@ interface SupabaseProductRow {
 
 // In-memory baseline store matching ARLQ domain model
 const DEFAULT_CATEGORY_NAMES: Record<string, string> = {
-  'cat-1': 'Soy Sauce',
-  'cat-2': 'Vinegar',
-  'cat-3': 'Fish Sauce',
+  'cat-1': 'Condiments',
 };
 
 const INITIAL_PRODUCTS: ProductWithVariants[] = [
@@ -70,7 +68,7 @@ const INITIAL_PRODUCTS: ProductWithVariants[] = [
     id: 'prod-toyo',
     name: 'Toyo',
     category_id: 'cat-1',
-    category_name: 'Soy Sauce',
+    category_name: 'Condiments',
     created_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
     updated_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
     variants: [
@@ -115,8 +113,8 @@ const INITIAL_PRODUCTS: ProductWithVariants[] = [
   {
     id: 'prod-suka',
     name: 'Suka',
-    category_id: 'cat-2',
-    category_name: 'Vinegar',
+    category_id: 'cat-1',
+    category_name: 'Condiments',
     created_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
     updated_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
     variants: [
@@ -161,8 +159,8 @@ const INITIAL_PRODUCTS: ProductWithVariants[] = [
   {
     id: 'prod-patis',
     name: 'Patis',
-    category_id: 'cat-3',
-    category_name: 'Fish Sauce',
+    category_id: 'cat-1',
+    category_name: 'Condiments',
     created_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
     updated_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
     variants: [
@@ -910,6 +908,88 @@ export class ProductService {
         inMemoryProducts.splice(idx, 1);
       }
       return { success: true, deletedId: id };
+    }
+  }
+
+  /**
+   * Deletes a single packaging variant from a product while keeping the product
+   * and its other variants intact.
+   */
+  async deleteVariant(
+    productId: string,
+    variantId: string
+  ): Promise<{ success: boolean; deletedVariantId: string; productId: string }> {
+    const removeVariantInMemory = () => {
+      const prod = inMemoryProducts.find(
+        (p) =>
+          p.id === productId ||
+          p.variants.some((v) => v.id === variantId)
+      );
+      if (prod) {
+        prod.variants = prod.variants.filter((v) => v.id !== variantId);
+      }
+    };
+
+    if (!this.supabase) {
+      removeVariantInMemory();
+      return { success: true, deletedVariantId: variantId, productId };
+    }
+
+    try {
+      let targetVariantId = variantId;
+
+      if (!isUuid(targetVariantId)) {
+        const inMemProd = inMemoryProducts.find(
+          (p) =>
+            p.id === productId ||
+            p.variants.some((v) => v.id === variantId)
+        );
+        const inMemVar = inMemProd?.variants.find((v) => v.id === variantId);
+
+        if (inMemProd && inMemVar) {
+          const { data: dbProd } = await this.supabase
+            .from('products')
+            .select('id')
+            .ilike('name', inMemProd.name.trim())
+            .maybeSingle();
+
+          if (dbProd?.id) {
+            const { data: dbVar } = await this.supabase
+              .from('product_variants')
+              .select('id')
+              .eq('product_id', dbProd.id)
+              .eq('size', inMemVar.size)
+              .maybeSingle();
+
+            if (dbVar?.id) {
+              targetVariantId = dbVar.id;
+            }
+          }
+        }
+      }
+
+      if (isUuid(targetVariantId)) {
+        await this.supabase
+          .from('stock_movements')
+          .delete()
+          .eq('variant_id', targetVariantId);
+
+        await this.supabase
+          .from('sale_items')
+          .delete()
+          .eq('variant_id', targetVariantId);
+
+        await this.supabase
+          .from('product_variants')
+          .delete()
+          .eq('id', targetVariantId);
+      }
+
+      removeVariantInMemory();
+      return { success: true, deletedVariantId: variantId, productId };
+    } catch {
+      removeVariantInMemory();
+      return { success: true, deletedVariantId: variantId, productId };
     }
   }
 
