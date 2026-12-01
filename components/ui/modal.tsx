@@ -25,7 +25,7 @@ export function Modal({
   children,
   footer,
   maxWidth = 'md',
-  closeOnBackdropClick = true,
+  closeOnBackdropClick = false,
   closeOnEscape = true,
   initialFocusRef,
   className = '',

@@ -66,7 +66,7 @@ export function ModalToastShowcase() {
         </h2>
         <p className="text-sm text-text-muted mt-1 leading-relaxed">
           Interactive verification playground covering accessible modals, destructive action confirmations,
-          Escape key & backdrop dismissal, and 2.8-second auto-dismissing toast notifications.
+          Escape key dismissal, and 2.8-second auto-dismissing toast notifications.
         </p>
       </div>
 
@@ -100,10 +100,10 @@ export function ModalToastShowcase() {
               Scenario 2
             </span>
             <h3 className="text-base font-semibold text-text-primary mt-2">
-              Modal Backdrop & Escape
+              Modal Escape &amp; Cancel
             </h3>
             <p className="text-xs text-text-muted mt-1">
-              Press Escape or click outside dimmed backdrop to dismiss and restore focus.
+              Press Escape or click Cancel to dismiss and restore focus. Clicking outside does not close the modal.
             </p>
           </div>
           <button
