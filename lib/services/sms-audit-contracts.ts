@@ -14,21 +14,34 @@ export const createSmsDispatchLogSchema = z.preprocess((val) => {
       raw.latency_ms ??
       raw.executionLatencyMs ??
       raw.execution_latency_ms;
+    const rawDispatchedAt = raw.dispatchedAt ?? raw.dispatched_at;
+    let dispatchedAt: string | undefined;
+    if (rawDispatchedAt instanceof Date) {
+      dispatchedAt = rawDispatchedAt.toISOString();
+    } else if (typeof rawDispatchedAt === 'string') {
+      const parsedDate = new Date(rawDispatchedAt);
+      if (!Number.isNaN(parsedDate.getTime())) {
+        dispatchedAt = parsedDate.toISOString();
+      } else {
+        dispatchedAt = rawDispatchedAt;
+      }
+    }
+
     return {
-      saleId: raw.saleId ?? raw.sale_id,
-      customerId: raw.customerId ?? raw.customer_id,
-      recipientMobile: raw.recipientMobile ?? raw.recipient_mobile,
-      recipientType: raw.recipientType ?? raw.recipient_type,
-      messageBody: raw.messageBody ?? raw.message_body,
-      gatewayName: raw.gatewayName ?? raw.gateway_name ?? 'TEXTBEE',
-      gatewayMessageId: raw.gatewayMessageId ?? raw.gateway_message_id,
+      ...raw,
+      saleId: raw.saleId !== undefined ? raw.saleId : raw.sale_id,
+      customerId: raw.customerId !== undefined ? raw.customerId : raw.customer_id,
+      recipientMobile: (raw.recipientMobile || raw.recipient_mobile) ?? raw.recipientMobile,
+      recipientType: (raw.recipientType || raw.recipient_type) ?? raw.recipientType,
+      messageBody: (raw.messageBody || raw.message_body) ?? raw.messageBody,
+      gatewayName: (raw.gatewayName || raw.gateway_name || 'TEXTBEE'),
+      gatewayMessageId: raw.gatewayMessageId !== undefined ? raw.gatewayMessageId : raw.gateway_message_id,
       status: raw.status,
-      errorReason: raw.errorReason ?? raw.error_reason,
+      errorReason: raw.errorReason !== undefined ? raw.errorReason : raw.error_reason,
       latencyMs: effectiveLatency,
       executionLatencyMs: effectiveLatency,
       execution_latency_ms: effectiveLatency,
-      dispatchedAt: raw.dispatchedAt ?? raw.dispatched_at,
-      ...raw,
+      dispatchedAt,
     };
   }
   return val;
@@ -122,11 +135,11 @@ export function mapRowToSmsDispatchLogDTO(row: Record<string, unknown>): SmsDisp
         : row.latencyMs !== undefined && row.latencyMs !== null
           ? Number(row.latencyMs)
           : null;
-  const dispatchedAt = String(row.dispatched_at ?? row.dispatchedAt ?? new Date().toISOString());
-  const createdAt = String(row.created_at ?? row.createdAt ?? dispatchedAt);
+  const dispatchedAt = String(row.dispatched_at || row.dispatchedAt || new Date().toISOString());
+  const createdAt = String(row.created_at || row.createdAt || dispatchedAt);
 
   return {
-    id: String(row.id),
+    id: String(row.id ?? row._id ?? ''),
     saleId,
     customerId,
     recipientMobile,

@@ -54,39 +54,20 @@ export function SmsGatewayStatusCard({
       {textBeeStatus ? (
         <>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-bg-muted border border-border text-text-primary">
-                {/* Mobile Phone Gateway Icon */}
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"
-                  />
-                </svg>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-semibold text-text-primary">
+                  {textBeeStatus.deviceName || 'TextBee Android SMS Gateway'}
+                </h3>
+                {textBeeStatus.deviceModel && (
+                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-bg-muted text-text-secondary border border-border">
+                    {textBeeStatus.deviceModel}
+                  </span>
+                )}
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-semibold text-text-primary">
-                    {textBeeStatus.deviceName || 'TextBee Android SMS Gateway'}
-                  </h3>
-                  {textBeeStatus.deviceModel && (
-                    <span className="font-mono text-xs px-2 py-0.5 rounded bg-bg-muted text-text-secondary border border-border">
-                      {textBeeStatus.deviceModel}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-text-muted mt-0.5">
-                  On-premise mobile SIM gateway & real-time battery diagnostic
-                </p>
-              </div>
+              <p className="text-xs text-text-muted mt-0.5">
+                On-premise mobile SIM gateway & real-time battery diagnostic
+              </p>
             </div>
 
             <div className="flex items-center gap-2.5">

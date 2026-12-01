@@ -62,8 +62,8 @@ describe('Product Category Management & Cascade Validation (ARL-7)', () => {
     });
 
     test('formats orphan warning prompt for category with 3 linked products (Scenario 3)', () => {
-      const prompt = getDeleteCategoryPrompt('Soy Sauce', 3);
-      assert.strictEqual(prompt.title, 'Delete Soy Sauce?');
+      const prompt = getDeleteCategoryPrompt('Condiments', 3);
+      assert.strictEqual(prompt.title, 'Delete Condiments?');
       assert.strictEqual(
         prompt.message,
         '3 products are in this category. They will become uncategorized.'
@@ -76,7 +76,7 @@ describe('Product Category Management & Cascade Validation (ARL-7)', () => {
   describe('Category CRUD & Orphan Cascade Handling', () => {
     test('Scenario 1: creates new condiment category with product count 0', async () => {
       const initialList = await getCategories();
-      assert.strictEqual(initialList.length, 3);
+      assert.strictEqual(initialList.length, 1);
 
       const created = await createCategory({ name: 'Specialty Blends' });
       assert.ok(created.id);
@@ -84,7 +84,7 @@ describe('Product Category Management & Cascade Validation (ARL-7)', () => {
       assert.strictEqual(created.product_count, 0);
 
       const updatedList = await getCategories();
-      assert.strictEqual(updatedList.length, 4);
+      assert.strictEqual(updatedList.length, 2);
       const found = updatedList.find((c) => c.name === 'Specialty Blends');
       assert.ok(found);
       assert.strictEqual(found!.product_count, 0);
@@ -93,7 +93,7 @@ describe('Product Category Management & Cascade Validation (ARL-7)', () => {
     test('Scenario 1 Edge Case: prevents creating duplicate category (case-insensitive)', async () => {
       await assert.rejects(
         async () => {
-          await createCategory({ name: 'soy sauce' }); // Already exists as "Soy Sauce"
+          await createCategory({ name: 'condiments' }); // Already exists as "Condiments"
         },
         /already exists/i
       );
@@ -101,58 +101,57 @@ describe('Product Category Management & Cascade Validation (ARL-7)', () => {
 
     test('Scenario 2: renames existing category and updates table state', async () => {
       const initialList = await getCategories();
-      const soySauce = initialList.find((c) => c.name === 'Soy Sauce');
-      assert.ok(soySauce);
+      const condiments = initialList.find((c) => c.name === 'Condiments');
+      assert.ok(condiments);
 
       const renamed = await renameCategory({
-        id: soySauce!.id,
-        name: 'Premium Soy Sauce',
+        id: condiments!.id,
+        name: 'Food Condiments',
       });
-      assert.strictEqual(renamed.name, 'Premium Soy Sauce');
-      assert.strictEqual(renamed.product_count, 3);
+      assert.strictEqual(renamed.name, 'Food Condiments');
+      assert.strictEqual(renamed.product_count, 9);
 
       const updatedList = await getCategories();
       assert.strictEqual(
-        updatedList.some((c) => c.name === 'Soy Sauce'),
+        updatedList.some((c) => c.name === 'Condiments'),
         false
       );
-      const found = updatedList.find((c) => c.name === 'Premium Soy Sauce');
+      const found = updatedList.find((c) => c.name === 'Food Condiments');
       assert.ok(found);
-      assert.strictEqual(found!.product_count, 3);
+      assert.strictEqual(found!.product_count, 9);
     });
 
     test('Scenario 2 Edge Case: prevents renaming to an already taken name', async () => {
-      const initialList = await getCategories();
-      const vinegar = initialList.find((c) => c.name === 'Vinegar');
-      assert.ok(vinegar);
+      const extra = await createCategory({ name: 'Specialty Blends' });
+      assert.ok(extra);
 
       await assert.rejects(
         async () => {
-          await renameCategory({ id: vinegar!.id, name: 'Soy Sauce' });
+          await renameCategory({ id: extra.id, name: 'Condiments' });
         },
         /already exists/i
       );
     });
 
-    test('Scenario 3: deletes category with 3 linked products and sets product.category_id to NULL', async () => {
+    test('Scenario 3: deletes category with linked products and sets product.category_id to NULL', async () => {
       const initialList = await getCategories();
-      const soySauce = initialList.find((c) => c.name === 'Soy Sauce');
-      assert.ok(soySauce);
-      assert.strictEqual(soySauce!.product_count, 3);
+      const condiments = initialList.find((c) => c.name === 'Condiments');
+      assert.ok(condiments);
+      assert.strictEqual(condiments!.product_count, 9);
 
       // Verify products are currently linked to this category
-      const preProducts = getStoredProducts().filter((p) => p.category_id === soySauce!.id);
-      assert.strictEqual(preProducts.length, 3);
+      const preProducts = getStoredProducts().filter((p) => p.category_id === condiments!.id);
+      assert.strictEqual(preProducts.length, 9);
 
       // Perform deletion
-      const deleteResult = await deleteCategory(soySauce!.id);
+      const deleteResult = await deleteCategory(condiments!.id);
       assert.strictEqual(deleteResult.success, true);
-      assert.strictEqual(deleteResult.orphanedProductCount, 3);
+      assert.strictEqual(deleteResult.orphanedProductCount, 9);
 
       // Verify category is removed from category list
       const postCategories = await getCategories();
       assert.strictEqual(
-        postCategories.some((c) => c.id === soySauce!.id),
+        postCategories.some((c) => c.id === condiments!.id),
         false
       );
 
@@ -162,7 +161,7 @@ describe('Product Category Management & Cascade Validation (ARL-7)', () => {
       const orphanedProducts = allProducts.filter((p) =>
         preProducts.some((pre) => pre.id === p.id)
       );
-      assert.strictEqual(orphanedProducts.length, 3);
+      assert.strictEqual(orphanedProducts.length, 9);
       for (const product of orphanedProducts) {
         assert.strictEqual(product.category_id, null);
       }
@@ -187,24 +186,24 @@ describe('Product Category Management & Cascade Validation (ARL-7)', () => {
     });
 
     test('allows re-creating a category with the same name after it has been deleted', async () => {
-      // 1. Soy Sauce exists initially
+      // 1. Condiments exists initially
       const initialList = await getCategories();
-      const soySauce = initialList.find((c) => c.name === 'Soy Sauce');
-      assert.ok(soySauce);
+      const condiments = initialList.find((c) => c.name === 'Condiments');
+      assert.ok(condiments);
 
-      // 2. Delete Soy Sauce
-      const deleteResult = await deleteCategory(soySauce!.id);
+      // 2. Delete Condiments
+      const deleteResult = await deleteCategory(condiments!.id);
       assert.strictEqual(deleteResult.success, true);
 
-      // 3. Re-create category with the exact same name "Soy Sauce"
-      const recreated = await createCategory({ name: 'Soy Sauce' });
+      // 3. Re-create category with the exact same name "Condiments"
+      const recreated = await createCategory({ name: 'Condiments' });
       assert.ok(recreated.id);
-      assert.strictEqual(recreated.name, 'Soy Sauce');
+      assert.strictEqual(recreated.name, 'Condiments');
       assert.strictEqual(recreated.product_count, 0);
 
       // 4. Verify recreated category exists in store
       const listAfter = await getCategories();
-      const found = listAfter.find((c) => c.name === 'Soy Sauce');
+      const found = listAfter.find((c) => c.name === 'Condiments');
       assert.ok(found);
       assert.strictEqual(found!.id, recreated.id);
     });

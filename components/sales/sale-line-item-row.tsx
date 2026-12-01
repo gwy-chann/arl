@@ -3,6 +3,7 @@
 import React from 'react';
 import type { SaleLineInput, PackagingSize } from '@/lib/sales/sale-contracts';
 import type { ProductWithVariants, ProductVariantDTO } from '@/lib/products/product-service';
+import { getSizeLabel } from '@/specs/006-multi-variant-product-catalog/contracts/product-contracts';
 import { formatPeso } from '@/lib/customers/customer-service';
 
 export interface SaleLineItemRowProps {
@@ -15,12 +16,6 @@ export interface SaleLineItemRowProps {
   onUpdate: <K extends keyof SaleLineInput>(index: number, field: K, value: SaleLineInput[K]) => void;
   onRemove: (index: number) => void;
 }
-
-const SIZE_LABELS: Record<PackagingSize, string> = {
-  '350': '350 ml',
-  '1L': '1 L',
-  gal: '1 gal',
-};
 
 export function SaleLineItemRow({
   index,
@@ -63,7 +58,7 @@ export function SaleLineItemRow({
   };
 
   const handleQuantityInput = (val: string) => {
-    const parsed = parseInt(val, 10);
+    const parsed = Number.parseInt(val, 10);
     if (!Number.isNaN(parsed)) {
       onUpdate(index, 'quantity', Math.max(1, parsed));
     }
@@ -86,7 +81,7 @@ export function SaleLineItemRow({
           value={line.productId}
           onChange={(e) => handleProductChange(e.target.value)}
           aria-label="Product"
-          className="w-full px-3 py-2 rounded-[var(--r)] bg-bg-input border border-border focus:border-border-focus text-text-primary text-[14.5px] outline-none transition-colors"
+          className="w-full px-3 py-2 rounded-(--r) bg-bg-input border border-border focus:border-border-focus text-text-primary text-[14.5px] outline-hidden transition-colors"
         >
           {products.map((p) => (
             <option key={p.id} value={p.id}>
@@ -109,11 +104,11 @@ export function SaleLineItemRow({
           value={line.size}
           onChange={(e) => handleSizeChange(e.target.value as PackagingSize)}
           aria-label="Size"
-          className="w-full px-3 py-2 rounded-[var(--r)] bg-bg-input border border-border focus:border-border-focus text-text-primary text-[14.5px] outline-none transition-colors"
+          className="w-full px-3 py-2 rounded-(--r) bg-bg-input border border-border focus:border-border-focus text-text-primary text-[14.5px] outline-hidden transition-colors"
         >
           {variants.map((v: ProductVariantDTO) => (
             <option key={v.id} value={v.size}>
-              {SIZE_LABELS[v.size as PackagingSize]} · {formatPeso(v.selling_price)}
+              {getSizeLabel(v.size)} · {formatPeso(v.selling_price)}
             </option>
           ))}
         </select>
@@ -133,7 +128,7 @@ export function SaleLineItemRow({
             onClick={() => handleQuantityStep(-1)}
             disabled={line.quantity <= 1}
             aria-label="Decrease"
-            className="w-9 h-[38px] flex items-center justify-center rounded-l-[var(--r)] border border-border bg-bg-muted hover:bg-bg-hover text-text-primary transition-colors text-lg font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-9 h-9.5 flex items-center justify-center rounded-l-(--r) border border-border bg-bg-muted hover:bg-bg-hover text-text-primary transition-colors text-lg font-bold disabled:opacity-40 disabled:cursor-not-allowed"
           >
             −
           </button>
@@ -144,13 +139,13 @@ export function SaleLineItemRow({
             value={line.quantity}
             onChange={(e) => handleQuantityInput(e.target.value)}
             aria-label="Quantity"
-            className="w-14 h-[38px] border-y border-border bg-bg-input text-text-primary text-center text-[15px] font-semibold outline-none focus:border-border-focus"
+            className="w-14 h-9.5 border-y border-border bg-bg-input text-text-primary text-center text-[15px] font-semibold outline-hidden focus:border-border-focus [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           />
           <button
             type="button"
             onClick={() => handleQuantityStep(1)}
             aria-label="Increase"
-            className="w-9 h-[38px] flex items-center justify-center rounded-r-[var(--r)] border border-border bg-bg-muted hover:bg-bg-hover text-text-primary transition-colors text-lg font-bold"
+            className="w-9 h-9.5 flex items-center justify-center rounded-r-(--r) border border-border bg-bg-muted hover:bg-bg-hover text-text-primary transition-colors text-lg font-bold"
           >
             +
           </button>
@@ -158,7 +153,7 @@ export function SaleLineItemRow({
       </div>
 
       {/* Line Subtotal */}
-      <div className="text-right sm:text-right font-semibold text-[15.5px] pb-2 text-text-primary">
+      <div className="text-right font-semibold text-[15.5px] pb-2 text-text-primary">
         {formatPeso(lineTotal)}
       </div>
 
@@ -169,7 +164,7 @@ export function SaleLineItemRow({
           onClick={() => onRemove(index)}
           disabled={isOnlyLine}
           aria-label="Remove item"
-          className="w-9 h-[38px] flex items-center justify-center rounded-[var(--r)] text-text-muted hover:text-danger hover:bg-danger-light/30 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          className="w-9 h-9.5 flex items-center justify-center rounded-(--r) text-text-muted hover:text-danger hover:bg-danger-light/30 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >
           <svg
             className="w-4 h-4"

@@ -38,19 +38,7 @@ interface SupabaseCategoryRow {
 const INITIAL_CATEGORIES: Category[] = [
   {
     id: 'cat-1',
-    name: 'Soy Sauce',
-    created_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
-    updated_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
-  },
-  {
-    id: 'cat-2',
-    name: 'Vinegar',
-    created_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
-    updated_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
-  },
-  {
-    id: 'cat-3',
-    name: 'Fish Sauce',
+    name: 'Condiments',
     created_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
     updated_at: new Date('2026-10-01T00:00:00.000Z').toISOString(),
   },
@@ -60,12 +48,12 @@ const INITIAL_PRODUCTS: MockProduct[] = [
   { id: 'p1', name: 'Toyo 350 ml', category_id: 'cat-1' },
   { id: 'p2', name: 'Toyo 1 L', category_id: 'cat-1' },
   { id: 'p3', name: 'Toyo 1 gal', category_id: 'cat-1' },
-  { id: 'p4', name: 'Suka 350 ml', category_id: 'cat-2' },
-  { id: 'p5', name: 'Suka 1 L', category_id: 'cat-2' },
-  { id: 'p6', name: 'Suka 1 gal', category_id: 'cat-2' },
-  { id: 'p7', name: 'Patis 350 ml', category_id: 'cat-3' },
-  { id: 'p8', name: 'Patis 1 L', category_id: 'cat-3' },
-  { id: 'p9', name: 'Patis 1 gal', category_id: 'cat-3' },
+  { id: 'p4', name: 'Suka 350 ml', category_id: 'cat-1' },
+  { id: 'p5', name: 'Suka 1 L', category_id: 'cat-1' },
+  { id: 'p6', name: 'Suka 1 gal', category_id: 'cat-1' },
+  { id: 'p7', name: 'Patis 350 ml', category_id: 'cat-1' },
+  { id: 'p8', name: 'Patis 1 L', category_id: 'cat-1' },
+  { id: 'p9', name: 'Patis 1 gal', category_id: 'cat-1' },
 ];
 
 let inMemoryCategories: Category[] = structuredClone(INITIAL_CATEGORIES);

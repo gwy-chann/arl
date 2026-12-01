@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 
 export const SETTINGS_TABS = [
   { href: '/settings/reminders', label: 'Reminder settings' },
-  { href: '/settings/stock', label: 'Minimum stock levels' },
   { href: '/settings/appearance', label: 'Appearance' },
   { href: '/settings/password', label: 'Change password' },
 ] as const;

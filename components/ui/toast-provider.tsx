@@ -78,7 +78,7 @@ export function ToastProvider({
         <div
           key={toast.id}
           role="status"
-          className="pointer-events-auto bg-text-primary text-text-light dark:bg-bg-surface dark:text-text-primary dark:border dark:border-border px-4.5 py-2.5 rounded-[var(--r)] text-[14.5px] font-semibold shadow-lg animate-pop flex items-center gap-2.5"
+          className="pointer-events-auto bg-bg-surface text-text-primary border border-border px-4.5 py-2.5 rounded-(--r) text-[14.5px] font-semibold shadow-lg animate-pop flex items-center gap-2.5"
           data-testid="toast-item"
         >
           {toast.variant === 'danger' ? (

@@ -18,7 +18,13 @@ export function ReminderSettingsForm({ initialSettings }: Readonly<ReminderSetti
   const [isPending, startTransition] = useTransition();
 
   const [days, setDays] = useState<number>(initialSettings.reminder_days);
-  const [mobile, setMobile] = useState<string>(initialSettings.admin_mobile);
+  const [mobile, setMobile] = useState<string>(() => {
+    const cleaned = initialSettings.admin_mobile.replaceAll(/\D/g, '');
+    if (cleaned.startsWith('639') && cleaned.length === 12) {
+      return `0${cleaned.slice(2)}`;
+    }
+    return cleaned.slice(0, 11);
+  });
   const [notifyCustomer, setNotifyCustomer] = useState<boolean>(
     Boolean(initialSettings.notify_customer_sms)
   );
@@ -104,8 +110,14 @@ export function ReminderSettingsForm({ initialSettings }: Readonly<ReminderSetti
               id="rm"
               name="admin_mobile"
               type="tel"
+              inputMode="numeric"
+              maxLength={11}
+              placeholder="09XXXXXXXXX"
               value={mobile}
-              onChange={(e) => setMobile(e.target.value)}
+              onChange={(e) => {
+                const digitsOnly = e.target.value.replaceAll(/\D/g, '').slice(0, 11);
+                setMobile(digitsOnly);
+              }}
               required
               aria-describedby="rm-hint rm-error"
               className="bg-bg-input border border-border focus:border-border-focus text-text-primary px-3 py-2 rounded-md text-sm outline-hidden transition-colors"

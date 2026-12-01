@@ -26,7 +26,6 @@ export function Sidebar({ user }: Readonly<SidebarProps>) {
   const { isSidebarOpen, closeSidebar, expandedSections, toggleSection } = useLayout();
 
   const userName = user?.name || 'Administrator';
-  const userRole = user?.role || 'Owner account';
   const userInitials = getInitials(user?.name || user?.email || 'Administrator');
 
   return (
@@ -121,7 +120,6 @@ export function Sidebar({ user }: Readonly<SidebarProps>) {
           </div>
           <div className="min-w-0">
             <b>{userName}</b>
-            <span>{userRole}</span>
           </div>
         </div>
 

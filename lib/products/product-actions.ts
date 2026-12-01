@@ -125,3 +125,34 @@ export async function deleteProductAction(id: string): Promise<{
     };
   }
 }
+
+/**
+ * Server action to delete a single product variant.
+ */
+export async function deleteVariantAction(
+  productId: string,
+  variantId: string
+): Promise<{
+  success: boolean;
+  deletedVariantId?: string;
+  error?: string;
+}> {
+  try {
+    const supabase = await getSafeSupabaseClient();
+    const service = new ProductService(supabase);
+    const result = await service.deleteVariant(productId, variantId);
+    revalidatePath('/products');
+    revalidatePath(`/products/${productId}/edit`);
+    revalidatePath('/products/categories');
+    revalidatePath('/inventory');
+    revalidatePath('/inventory/low');
+    revalidatePath('/sales');
+    revalidatePath('/sales/new');
+    return { success: true, deletedVariantId: result.deletedVariantId };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: getErrorMessage(err) || 'Failed to delete variant',
+    };
+  }
+}

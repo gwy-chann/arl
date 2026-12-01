@@ -3,14 +3,20 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { ProductWithVariants } from '@/specs/006-multi-variant-product-catalog/contracts/product-contracts';
+import type {
+  ProductVariantDTO,
+  ProductWithVariants,
+} from '@/specs/006-multi-variant-product-catalog/contracts/product-contracts';
 import {
   getSizeLabel,
   formatPeso,
 } from '@/specs/006-multi-variant-product-catalog/contracts/product-contracts';
 import type { CategoryWithProductCount } from '@/specs/005-product-category-management/contracts/category-contracts';
 import { useToast } from '@/components/ui/toast-provider';
-import { deleteProductAction } from '@/lib/products/product-actions';
+import {
+  deleteProductAction,
+  deleteVariantAction,
+} from '@/lib/products/product-actions';
 import { useProductsRealtime } from '@/lib/hooks/use-products-realtime';
 import { notifyProductsUpdated } from '@/lib/products/product-events';
 import { deleteCategoryAction } from '@/lib/categories/category-actions';
@@ -79,6 +85,35 @@ export function ProductTable({
       return matchName || matchCat || matchSize;
     });
   }, [products, categories, searchQuery, selectedCategoryId]);
+
+  const handleDeleteVariantOnly = async (
+    product: ProductWithVariants,
+    variant: ProductVariantDTO
+  ) => {
+    try {
+      const result = await deleteVariantAction(product.id, variant.id);
+      if (!result.success) {
+        showToast(result.error || 'Failed to delete variant', undefined, 'danger');
+        return;
+      }
+
+      // Immediately remove deleted variant from state without manual refresh
+      setProducts((prev) =>
+        prev.map((p) => {
+          if (p.id !== product.id) return p;
+          return {
+            ...p,
+            variants: (p.variants || []).filter((v) => v.id !== variant.id),
+          };
+        })
+      );
+      notifyProductsUpdated();
+      showToast(`${product.name} (${getSizeLabel(variant.size)}) deleted`);
+      router.refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to delete variant', undefined, 'danger');
+    }
+  };
 
   const handleDeleteProductOnly = async (product: ProductWithVariants) => {
     try {
@@ -556,6 +591,7 @@ export function ProductTable({
             : 0
         }
         onClose={() => setProductToDelete(null)}
+        onDeleteVariantOnly={handleDeleteVariantOnly}
         onDeleteProductOnly={handleDeleteProductOnly}
         onDeleteCategoryOnly={handleDeleteCategoryOnly}
         onDeleteBoth={handleDeleteBoth}

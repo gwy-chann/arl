@@ -13,6 +13,7 @@ import {
   formatStockInSuccessToast,
   formatStockOutSuccessToast,
   formatInsufficientStockToast,
+  prioritizeLowStockVariants,
 } from '../lib/inventory/stock-contracts.ts';
 import {
   StockService,
@@ -296,6 +297,57 @@ describe('Feature ARL-13: Stock-In & Stock-Out Ledger with Movement Audit', () =
       const toyo1L = options.find((o) => o.id === 'toyo-1L');
       assert.ok(toyo1L);
       assert.equal(toyo1L.selector_label, 'Toyo - 1 L (58 in stock)');
+      assert.equal(toyo1L.is_low_stock, false);
+    });
+
+    test('listVariantsForStock with prioritizeLowStock moves out-of-stock and low-stock variants to the top', async () => {
+      // Baseline low-stock items: suka-gal (6/12) and patis-350 (21/36)
+      const prioritized = await stockService.listVariantsForStock({
+        prioritizeLowStock: true,
+      });
+
+      assert.equal(prioritized.length, 9);
+      assert.equal(prioritized[0].id, 'suka-gal');
+      assert.equal(prioritized[0].is_low_stock, true);
+      assert.equal(prioritized[1].id, 'patis-350');
+      assert.equal(prioritized[1].is_low_stock, true);
+
+      // Healthy items follow in catalog order
+      assert.equal(prioritized[2].id, 'toyo-350');
+      assert.equal(prioritized[2].is_low_stock, false);
+
+      // Drain patis-gal to 0 so it becomes out-of-stock (highest priority)
+      const drain = await stockService.recordMovement({
+        variant_id: 'patis-gal',
+        movement_type: 'Out',
+        quantity: 14,
+        reason: 'Correction',
+      });
+      assert.equal(drain.success, true);
+
+      const prioritizedWithOut = await stockService.listVariantsForStock({
+        prioritizeLowStock: true,
+      });
+      assert.equal(prioritizedWithOut[0].id, 'patis-gal');
+      assert.equal(prioritizedWithOut[0].stock_quantity, 0);
+      assert.equal(prioritizedWithOut[1].id, 'suka-gal');
+      assert.equal(prioritizedWithOut[2].id, 'patis-350');
+    });
+
+    test('prioritizeLowStockVariants preserves original order for healthy variants and ties', () => {
+      const input = [
+        { id: 'healthy-1', stock_quantity: 50, min_stock_level: 10, is_low_stock: false },
+        { id: 'low-high', stock_quantity: 8, min_stock_level: 10, is_low_stock: true },
+        { id: 'out-1', stock_quantity: 0, min_stock_level: 10, is_low_stock: true },
+        { id: 'healthy-2', stock_quantity: 20, min_stock_level: 10, is_low_stock: false },
+        { id: 'low-low', stock_quantity: 3, min_stock_level: 10, is_low_stock: true },
+      ];
+
+      const sorted = prioritizeLowStockVariants(input);
+      assert.deepEqual(
+        sorted.map((v) => v.id),
+        ['out-1', 'low-low', 'low-high', 'healthy-1', 'healthy-2']
+      );
     });
 
     test('getRecentMovements returns at most 5 latest movements excluding sales', async () => {

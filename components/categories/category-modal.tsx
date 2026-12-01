@@ -75,7 +75,7 @@ function CategoryModalForm({
               setName(e.target.value);
               if (error) setError(null);
             }}
-            placeholder="e.g. Soy Sauce"
+            placeholder="e.g. Condiments"
             required
             disabled={isSubmitting}
             className={`w-full bg-bg-input border ${

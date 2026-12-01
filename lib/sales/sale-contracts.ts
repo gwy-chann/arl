@@ -82,6 +82,9 @@ export interface SaleCalculationSummary {
   amountPaid: number;
   remainingBalance: number;
   hasStockError: boolean;
+  hasCustomerBalanceError: boolean;
+  hasPartialPaymentError: boolean;
+  partialPaymentError: string | null;
   isValid: boolean;
   lineErrors: Record<number, string>;
 }
