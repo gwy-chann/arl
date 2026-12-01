@@ -13,6 +13,7 @@ export const STOCK_IN_REASONS = [
 
 export const STOCK_OUT_REASONS = [
   'Damaged or spilled',
+  'Expired',
   'Sample or giveaway',
   'Used for repacking',
   'Correction',
