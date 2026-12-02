@@ -68,13 +68,6 @@
   --ok-bg: var(--success-light);
   --warn: var(--accent);
   --warn-bg: var(--accent-light);
-  --bad: var(--danger);
-  --bad-bg: var(--danger-light);
-  --bad-border: var(--danger-border);
-  --ok: var(--success);
-  --ok-bg: var(--success-light);
-  --warn: var(--accent);
-  --warn-bg: var(--accent-light);
   --r: 6px;
   --sidebar: 260px;
 
@@ -300,17 +293,19 @@
   animation: pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-body {
-  background-color: var(--bg-base);
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: 15.5px;
-  line-height: 1.55;
-  font-feature-settings: "tnum" 1;
-}
+@layer base {
+  body {
+    background-color: var(--bg-base);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 15.5px;
+    line-height: 1.55;
+    font-feature-settings: "tnum" 1;
+  }
 
-h1, h2, h3, h4, h5, h6, strong, b {
-  color: var(--text-primary);
+  h1, h2, h3, h4, h5, h6, strong, b {
+    color: var(--text-primary);
+  }
 }
 
 

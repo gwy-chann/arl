@@ -227,7 +227,7 @@ export function ProductForm({
   };
 
   return (
-    <div className="max-w-3xl">
+    <div className="w-full">
       {/* Breadcrumb Navigation */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[13px] text-text-muted mb-3">
         <Link

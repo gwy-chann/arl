@@ -12,7 +12,7 @@ export default function SettingsLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="max-w-4xl">
+    <div className="w-full">
       {/* Settings Top Header & Breadcrumbs */}
       <div className="mb-4">
         <div className="flex items-center gap-2 text-sm text-text-muted mb-1.5">

@@ -73,7 +73,7 @@ export function CustomerForm({
   const cancelHref = isEdit && initialCustomer ? `/customers/${initialCustomer.id}` : '/customers';
 
   return (
-    <div className="w-full max-w-2xl">
+    <div className="w-full">
       {/* Breadcrumbs */}
       <nav aria-label="Breadcrumb" className="mb-4">
         <ol className="flex items-center gap-2 text-[13.5px] text-text-muted">

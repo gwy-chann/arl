@@ -37,7 +37,7 @@ export function ReceiptView({ receipt }: Readonly<ReceiptViewProps>) {
           <span className="text-right text-text-primary font-medium">{receipt.customer_name}</span>
         </div>
 
-        <hr className="border-0 border-t border-dashed border-border-subtle my-2.5" />
+        <hr className="border-t border-dashed border-border-subtle my-2.5" />
 
         {/* Itemized Line Items */}
         <div className="space-y-2">
@@ -54,7 +54,7 @@ export function ReceiptView({ receipt }: Readonly<ReceiptViewProps>) {
           ))}
         </div>
 
-        <hr className="border-0 border-t border-dashed border-border-subtle my-2.5" />
+        <hr className="border-t border-dashed border-border-subtle my-2.5" />
 
         {/* Financial Summary */}
         <div className="rr tot flex justify-between gap-3 py-1 font-bold text-[16.5px] text-text-primary">

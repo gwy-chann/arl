@@ -50,7 +50,7 @@ export default async function ReceiptPage({ params }: Readonly<ReceiptPageProps>
   const receipt = toReceiptSnapshot(sale);
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="space-y-6 w-full">
       {/* Breadcrumb Navigation */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-text-muted">
         <Link href="/sales" className="hover:text-text-primary transition-colors">

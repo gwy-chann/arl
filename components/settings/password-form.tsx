@@ -89,7 +89,7 @@ export function PasswordForm() {
     <form
       ref={formRef}
       onSubmit={handleSubmit}
-      className="bg-bg-surface border border-border rounded-xl shadow-xs overflow-hidden max-w-lg"
+      className="bg-bg-surface border border-border rounded-xl shadow-xs overflow-hidden w-full"
     >
       <div className="p-5 md:p-6 flex flex-col gap-4">
         {/* Current Password */}
