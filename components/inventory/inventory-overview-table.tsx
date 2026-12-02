@@ -8,6 +8,15 @@ export interface OverviewVariantItem extends VariantStockOption {
   min_stock_level: number;
 }
 
+type StockStatusFilter = 'all' | 'in_stock' | 'getting_low' | 'low_stock' | 'out_of_stock';
+
+function getVariantStatus(v: OverviewVariantItem): Exclude<StockStatusFilter, 'all'> {
+  if (v.stock_quantity === 0) return 'out_of_stock';
+  if (v.stock_quantity <= v.min_stock_level) return 'low_stock';
+  if (v.stock_quantity <= v.min_stock_level * 1.4) return 'getting_low';
+  return 'in_stock';
+}
+
 interface InventoryOverviewTableProps {
   initialVariants: OverviewVariantItem[];
 }
@@ -16,16 +25,51 @@ export function InventoryOverviewTable({
   initialVariants,
 }: Readonly<InventoryOverviewTableProps>) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [productFilter, setProductFilter] = useState('all');
+  const [sizeFilter, setSizeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<StockStatusFilter>('all');
+
+  const productOptions = useMemo(() => {
+    return Array.from(new Set(initialVariants.map((v) => v.product_name))).sort((a, b) =>
+      a.localeCompare(b)
+    );
+  }, [initialVariants]);
+
+  const sizeOptions = useMemo(() => {
+    return Array.from(new Set(initialVariants.map((v) => v.size_label))).sort((a, b) =>
+      a.localeCompare(b)
+    );
+  }, [initialVariants]);
+
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 ||
+    productFilter !== 'all' ||
+    sizeFilter !== 'all' ||
+    statusFilter !== 'all';
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setProductFilter('all');
+    setSizeFilter('all');
+    setStatusFilter('all');
+  };
 
   const filteredVariants = useMemo(() => {
-    if (!searchQuery.trim()) return initialVariants;
     const q = searchQuery.trim().toLowerCase();
-    return initialVariants.filter(
-      (v) =>
-        v.product_name.toLowerCase().includes(q) ||
-        v.size_label.toLowerCase().includes(q)
-    );
-  }, [initialVariants, searchQuery]);
+    return initialVariants.filter((v) => {
+      if (
+        q &&
+        !v.product_name.toLowerCase().includes(q) &&
+        !v.size_label.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      if (productFilter !== 'all' && v.product_name !== productFilter) return false;
+      if (sizeFilter !== 'all' && v.size_label !== sizeFilter) return false;
+      if (statusFilter !== 'all' && getVariantStatus(v) !== statusFilter) return false;
+      return true;
+    });
+  }, [initialVariants, searchQuery, productFilter, sizeFilter, statusFilter]);
 
   return (
     <div className="w-full">
@@ -43,10 +87,10 @@ export function InventoryOverviewTable({
       <InventoryTabs activeTab="inventory" />
 
       {/* Main Table Card */}
-      <div className="bg-bg-surface border border-border rounded-[var(--r)] shadow-xs overflow-hidden">
+      <div className="bg-bg-surface border border-border rounded-(--r) shadow-xs overflow-hidden">
         {/* Toolbar */}
-        <div className="p-3.5 sm:p-4 border-b border-border bg-bg-surface flex items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-sm">
+        <div className="p-3.5 sm:p-4 border-b border-border bg-bg-surface flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-55 max-w-sm">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-muted">
               <svg
                 className="w-4 h-4"
@@ -68,9 +112,60 @@ export function InventoryOverviewTable({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search product or size"
               aria-label="Search product or size"
-              className="w-full pl-9 pr-3.5 py-1.5 text-[14px] rounded-[var(--r)] bg-bg-input border border-border text-text-primary placeholder:text-text-muted focus:outline-hidden focus:border-border-focus"
+              className="w-full pl-9 pr-3.5 py-1.5 text-[14px] rounded-(--r) bg-bg-input border border-border text-text-primary placeholder:text-text-muted focus:outline-hidden focus:border-border-focus"
             />
           </div>
+
+          <select
+            value={productFilter}
+            onChange={(e) => setProductFilter(e.target.value)}
+            aria-label="Filter by product"
+            className="bg-bg-input border border-border text-text-primary rounded-(--r) text-[14px] px-3 py-1.5 focus:outline-hidden focus:border-border-focus cursor-pointer"
+          >
+            <option value="all">All products</option>
+            {productOptions.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sizeFilter}
+            onChange={(e) => setSizeFilter(e.target.value)}
+            aria-label="Filter by size"
+            className="bg-bg-input border border-border text-text-primary rounded-(--r) text-[14px] px-3 py-1.5 focus:outline-hidden focus:border-border-focus cursor-pointer"
+          >
+            <option value="all">All sizes</option>
+            {sizeOptions.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as StockStatusFilter)}
+            aria-label="Filter by status"
+            className="bg-bg-input border border-border text-text-primary rounded-(--r) text-[14px] px-3 py-1.5 focus:outline-hidden focus:border-border-focus cursor-pointer"
+          >
+            <option value="all">All statuses</option>
+            <option value="in_stock">In stock</option>
+            <option value="getting_low">Getting low</option>
+            <option value="low_stock">Low stock</option>
+            <option value="out_of_stock">Out of stock</option>
+          </select>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="px-3 py-1.5 text-[13px] font-medium text-text-secondary hover:text-text-primary bg-secondary hover:bg-secondary-hover border border-border rounded-(--r) transition-colors cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
         </div>
 
         {/* Responsive Table */}

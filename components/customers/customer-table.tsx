@@ -6,17 +6,56 @@ import { useRouter } from 'next/navigation';
 import type { CustomerWithRollup } from '@/lib/customers/customer-contracts';
 import { filterCustomers, formatCustomerBalance } from '@/lib/customers/customer-service';
 
+type BalanceFilter = 'all' | 'with_balance' | 'no_balance';
+type PurchaseFilter = 'all' | 'with_purchases' | 'no_purchases';
+type CustomerSort = 'name_asc' | 'name_desc' | 'balance_desc' | 'purchases_desc';
+
 interface CustomerTableProps {
   initialCustomers: CustomerWithRollup[];
 }
 
 export function CustomerTable({ initialCustomers }: Readonly<CustomerTableProps>) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [balanceFilter, setBalanceFilter] = useState<BalanceFilter>('all');
+  const [purchaseFilter, setPurchaseFilter] = useState<PurchaseFilter>('all');
+  const [sortBy, setSortBy] = useState<CustomerSort>('name_asc');
   const router = useRouter();
 
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 ||
+    balanceFilter !== 'all' ||
+    purchaseFilter !== 'all' ||
+    sortBy !== 'name_asc';
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setBalanceFilter('all');
+    setPurchaseFilter('all');
+    setSortBy('name_asc');
+  };
+
   const filteredCustomers = useMemo(() => {
-    return filterCustomers(initialCustomers, searchQuery);
-  }, [initialCustomers, searchQuery]);
+    const searched = filterCustomers(initialCustomers, searchQuery);
+
+    const filtered = searched.filter((c) => {
+      if (balanceFilter === 'with_balance' && c.debt_balance <= 0) return false;
+      if (balanceFilter === 'no_balance' && c.debt_balance > 0) return false;
+      if (purchaseFilter === 'with_purchases' && c.purchase_count <= 0) return false;
+      if (purchaseFilter === 'no_purchases' && c.purchase_count > 0) return false;
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'name_desc') return b.name.localeCompare(a.name);
+      if (sortBy === 'balance_desc') {
+        return b.debt_balance - a.debt_balance || a.name.localeCompare(b.name);
+      }
+      if (sortBy === 'purchases_desc') {
+        return b.purchase_count - a.purchase_count || a.name.localeCompare(b.name);
+      }
+      return a.name.localeCompare(b.name);
+    });
+  }, [initialCustomers, searchQuery, balanceFilter, purchaseFilter, sortBy]);
 
   return (
     <div className="w-full">
@@ -33,7 +72,7 @@ export function CustomerTable({ initialCustomers }: Readonly<CustomerTableProps>
         <div>
           <Link
             href="/customers/new"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--r)] bg-primary hover:bg-primary-hover text-text-light font-medium text-[14px] shadow-xs transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-(--r) bg-primary hover:bg-primary-hover text-text-light font-medium text-[14px] shadow-xs transition-colors"
           >
             <svg
               className="w-4 h-4 stroke-current"
@@ -53,10 +92,10 @@ export function CustomerTable({ initialCustomers }: Readonly<CustomerTableProps>
       </div>
 
       {/* Main Table Card */}
-      <div className="bg-bg-surface border border-border rounded-[var(--r)] shadow-xs overflow-hidden">
-        {/* Toolbar with Search Input */}
-        <div className="p-3.5 sm:p-4 border-b border-border bg-bg-surface">
-          <div className="relative max-w-sm">
+      <div className="bg-bg-surface border border-border rounded-(--r) shadow-xs overflow-hidden">
+        {/* Toolbar with Search Input & Filters */}
+        <div className="p-3.5 sm:p-4 border-b border-border bg-bg-surface flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-55 max-w-sm">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-muted">
               <svg
                 className="w-4 h-4"
@@ -76,11 +115,55 @@ export function CustomerTable({ initialCustomers }: Readonly<CustomerTableProps>
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search name or contact"
-              aria-label="Search name or contact"
-              className="w-full pl-9 pr-3 py-1.5 text-[14px] bg-bg-input text-text-primary border border-border rounded-[var(--r)] focus:outline-hidden focus:border-border-focus transition-colors placeholder:text-text-muted"
+              placeholder="Search name, contact, or address"
+              aria-label="Search name, contact, or address"
+              className="w-full pl-9 pr-3 py-1.5 text-[14px] bg-bg-input text-text-primary border border-border rounded-(--r) focus:outline-hidden focus:border-border-focus transition-colors placeholder:text-text-muted"
             />
           </div>
+
+          <select
+            value={balanceFilter}
+            onChange={(e) => setBalanceFilter(e.target.value as BalanceFilter)}
+            aria-label="Filter by balance"
+            className="bg-bg-input border border-border text-text-primary rounded-(--r) text-[14px] px-3 py-1.5 focus:outline-hidden focus:border-border-focus cursor-pointer"
+          >
+            <option value="all">All balances</option>
+            <option value="with_balance">With balance</option>
+            <option value="no_balance">No balance</option>
+          </select>
+
+          <select
+            value={purchaseFilter}
+            onChange={(e) => setPurchaseFilter(e.target.value as PurchaseFilter)}
+            aria-label="Filter by purchases"
+            className="bg-bg-input border border-border text-text-primary rounded-(--r) text-[14px] px-3 py-1.5 focus:outline-hidden focus:border-border-focus cursor-pointer"
+          >
+            <option value="all">All purchases</option>
+            <option value="with_purchases">Has purchases</option>
+            <option value="no_purchases">No purchases</option>
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as CustomerSort)}
+            aria-label="Sort customers"
+            className="bg-bg-input border border-border text-text-primary rounded-(--r) text-[14px] px-3 py-1.5 focus:outline-hidden focus:border-border-focus cursor-pointer"
+          >
+            <option value="name_asc">Sort: Name (A–Z)</option>
+            <option value="name_desc">Sort: Name (Z–A)</option>
+            <option value="balance_desc">Sort: Highest balance</option>
+            <option value="purchases_desc">Sort: Most purchases</option>
+          </select>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="px-3 py-1.5 text-[13px] font-medium text-text-secondary hover:text-text-primary bg-secondary hover:bg-secondary-hover border border-border rounded-(--r) transition-colors cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
         </div>
 
         {/* Responsive Table / Cards */}
@@ -113,8 +196,8 @@ export function CustomerTable({ initialCustomers }: Readonly<CustomerTableProps>
                       No matching customers
                     </p>
                     <p className="text-[13.5px]">
-                      {searchQuery
-                        ? `No customer records matched "${searchQuery}".`
+                      {hasActiveFilters
+                        ? 'No customer records matched the current search or filters.'
                         : 'No customers registered yet. Click "Add customer" to get started.'}
                     </p>
                   </td>
@@ -152,7 +235,9 @@ export function CustomerTable({ initialCustomers }: Readonly<CustomerTableProps>
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
                         {bal.isIndebted ? (
-                          <b className="text-danger font-semibold">{bal.formatted}</b>
+                          <span className="text-danger font-semibold tabular-nums">
+                            {bal.formatted}
+                          </span>
                         ) : (
                           <span className="text-text-muted">-</span>
                         )}
