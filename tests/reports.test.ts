@@ -440,4 +440,98 @@ describe('Feature ARL-20: Multi-Dimensional Tabbed Reporting Suite', () => {
       assert.equal(lines[3], 'Total,,20,1575');
     });
   });
+
+  describe('Scenario 8: Custom Date & Date-Range Filtering', () => {
+    it('aggregates Sales Report for a single custom day', () => {
+      const summary = aggregateSalesReport(
+        testSales,
+        testProducts,
+        testVariants,
+        {
+          tab: 'sales',
+          period: 'custom',
+          range: '30',
+          startDate: '2026-11-05',
+          endDate: '2026-11-05',
+          productId: 'all',
+          size: 'all',
+        },
+        refDate
+      );
+
+      assert.equal(summary.rows.length, 1);
+      assert.equal(summary.rows[0].transactionsCount, 1);
+      assert.equal(summary.rows[0].bottlesSold, 2);
+      assert.equal(summary.rows[0].revenue, 100);
+      assert.equal(summary.rows[0].profit, 30);
+    });
+
+    it('aggregates Sales Report across a multi-day custom range in descending day order', () => {
+      const summary = aggregateSalesReport(
+        testSales,
+        testProducts,
+        testVariants,
+        {
+          tab: 'sales',
+          period: 'custom',
+          range: '30',
+          startDate: '2026-11-05',
+          endDate: '2026-11-06',
+          productId: 'all',
+          size: 'all',
+        },
+        refDate
+      );
+
+      assert.equal(summary.rows.length, 2);
+      assert.equal(summary.rows[0].revenue, 380); // Nov 6
+      assert.equal(summary.rows[1].revenue, 100); // Nov 5
+      assert.equal(summary.totalTransactions, 2);
+      assert.equal(summary.totalRevenue, 480);
+    });
+
+    it('aggregates Stock Movement Report within a custom date window', () => {
+      const summary = aggregateMovementReport(
+        testMovements,
+        testVariants,
+        testProducts,
+        {
+          range: 'custom',
+          startDate: '2026-11-04',
+          endDate: '2026-11-04',
+          productId: 'prod-toyo',
+          size: '1L',
+        },
+        refDate
+      );
+
+      assert.equal(summary.rangeDays, 1);
+      assert.equal(summary.rows.length, 1);
+      assert.equal(summary.rows[0].stockIn, 20);
+      assert.equal(summary.rows[0].stockOut, 0);
+    });
+
+    it('aggregates Profit Report within a custom single-day window', () => {
+      const summary = aggregateProfitReport(
+        testSales,
+        testVariants,
+        testProducts,
+        {
+          range: 'custom',
+          startDate: '2026-10-27',
+          endDate: '2026-10-27',
+          productId: 'all',
+          size: 'all',
+        },
+        refDate
+      );
+
+      assert.equal(summary.rangeDays, 1);
+      assert.equal(summary.rows.length, 1);
+      assert.equal(summary.rows[0].variantId, 'var-toyo-350');
+      assert.equal(summary.totalBottlesSold, 2);
+      assert.equal(summary.totalRevenue, 50);
+      assert.equal(summary.totalProfit, 14);
+    });
+  });
 });

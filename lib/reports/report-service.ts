@@ -106,6 +106,70 @@ export function calculateWeightedMargin(profit: number, revenue: number): number
 }
 
 /**
+ * Formats a Date as a local YYYY-MM-DD string suitable for <input type="date">.
+ */
+export function toLocalDateInputValue(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Parses a YYYY-MM-DD string into a local calendar Date (00:00:00 local time).
+ */
+export function parseLocalDate(dateStr?: string): Date | null {
+  if (!dateStr) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const parsed = new Date(year, month, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+/**
+ * Resolves inclusive local start/end Date bounds for custom date filters.
+ */
+function resolveCustomDateBounds(
+  startDateStr: string | undefined,
+  endDateStr: string | undefined,
+  referenceDate: Date
+): { start: Date; end: Date; startMs: number; endMs: number; dayCount: number } {
+  const fallback = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate()
+  );
+  const parsedStart = parseLocalDate(startDateStr) ?? parseLocalDate(endDateStr) ?? fallback;
+  const parsedEnd = parseLocalDate(endDateStr) ?? parseLocalDate(startDateStr) ?? fallback;
+
+  const [start, end] =
+    parsedStart.getTime() <= parsedEnd.getTime()
+      ? [parsedStart, parsedEnd]
+      : [parsedEnd, parsedStart];
+
+  const startMs = new Date(start.getFullYear(), start.getMonth(), start.getDate(), 0, 0, 0, 0).getTime();
+  const endMs = new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59, 999).getTime();
+  const dayCount =
+    Math.round(
+      (new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime() -
+        new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime()) /
+        (24 * 60 * 60 * 1000)
+    ) + 1;
+
+  return { start, end, startMs, endMs, dayCount };
+}
+
+/**
  * Formats a date string into standard Philippine presentation (e.g., 'Oct 11, 2026').
  */
 export function formatReportDate(date: Date): string {
@@ -163,6 +227,30 @@ export function aggregateSalesReport(
         predicate: (s) => {
           const days = getDaysAgo(s.created_at);
           return days >= i * 7 && days < (i + 1) * 7;
+        },
+      };
+    });
+  } else if (filter.period === 'custom') {
+    const { end, dayCount } = resolveCustomDateBounds(
+      filter.startDate,
+      filter.endDate,
+      referenceDate
+    );
+    buckets = Array.from({ length: dayCount }, (_, i) => {
+      const targetDate = new Date(end.getFullYear(), end.getMonth(), end.getDate() - i);
+      const targetYear = targetDate.getFullYear();
+      const targetMonth = targetDate.getMonth();
+      const targetDay = targetDate.getDate();
+      const label = formatReportDate(targetDate);
+      return {
+        label,
+        predicate: (s) => {
+          const d = new Date(s.created_at);
+          return (
+            d.getFullYear() === targetYear &&
+            d.getMonth() === targetMonth &&
+            d.getDate() === targetDay
+          );
         },
       };
     });
@@ -276,18 +364,33 @@ export function aggregateMovementReport(
   movements: StockMovementReference[],
   variants: VariantReference[],
   products: ProductReference[],
-  filter: Pick<ReportFilterState, 'range' | 'productId' | 'size'>,
+  filter: Pick<ReportFilterState, 'range' | 'startDate' | 'endDate' | 'productId' | 'size'>,
   referenceDate: Date = new Date()
 ): MovementReportSummary {
-  const rangeDays = parseInt(filter.range, 10) || 30;
   const productMap = new Map<string, ProductReference>(products.map((p) => [p.id, p]));
-  const refTime = referenceDate.getTime();
-  const maxAgeMs = rangeDays * 24 * 60 * 60 * 1000;
+  let rangeDays: number;
+  let relevantMovements: StockMovementReference[];
 
-  const relevantMovements = movements.filter((m) => {
-    const moveTime = new Date(m.created_at).getTime();
-    return refTime - moveTime <= maxAgeMs;
-  });
+  if (filter.range === 'custom') {
+    const { startMs, endMs, dayCount } = resolveCustomDateBounds(
+      filter.startDate,
+      filter.endDate,
+      referenceDate
+    );
+    rangeDays = dayCount;
+    relevantMovements = movements.filter((m) => {
+      const moveTime = new Date(m.created_at).getTime();
+      return moveTime >= startMs && moveTime <= endMs;
+    });
+  } else {
+    rangeDays = parseInt(filter.range, 10) || 30;
+    const refTime = referenceDate.getTime();
+    const maxAgeMs = rangeDays * 24 * 60 * 60 * 1000;
+    relevantMovements = movements.filter((m) => {
+      const moveTime = new Date(m.created_at).getTime();
+      return refTime - moveTime <= maxAgeMs;
+    });
+  }
 
   const matchingVariants = variants.filter((v) => filterMatchesVariant(v, filter));
 
@@ -414,19 +517,35 @@ export function aggregateProfitReport(
   sales: SaleReference[],
   variants: VariantReference[],
   products: ProductReference[],
-  filter: Pick<ReportFilterState, 'range' | 'productId' | 'size'>,
+  filter: Pick<ReportFilterState, 'range' | 'startDate' | 'endDate' | 'productId' | 'size'>,
   referenceDate: Date = new Date()
 ): ProfitReportSummary {
-  const rangeDays = parseInt(filter.range, 10) || 30;
   const productMap = new Map<string, ProductReference>(products.map((p) => [p.id, p]));
-  const refTime = referenceDate.getTime();
-  const maxAgeMs = rangeDays * 24 * 60 * 60 * 1000;
+  let rangeDays: number;
+  let relevantSales: SaleReference[];
 
-  // Filter sales within the specified range
-  const relevantSales = sales.filter((s) => {
-    const saleTime = new Date(s.created_at).getTime();
-    return refTime - saleTime <= maxAgeMs;
-  });
+  if (filter.range === 'custom') {
+    const { startMs, endMs, dayCount } = resolveCustomDateBounds(
+      filter.startDate,
+      filter.endDate,
+      referenceDate
+    );
+    rangeDays = dayCount;
+    relevantSales = sales.filter((s) => {
+      const saleTime = new Date(s.created_at).getTime();
+      return saleTime >= startMs && saleTime <= endMs;
+    });
+  } else {
+    rangeDays = parseInt(filter.range, 10) || 30;
+    const refTime = referenceDate.getTime();
+    const maxAgeMs = rangeDays * 24 * 60 * 60 * 1000;
+
+    // Filter sales within the specified range
+    relevantSales = sales.filter((s) => {
+      const saleTime = new Date(s.created_at).getTime();
+      return refTime - saleTime <= maxAgeMs;
+    });
+  }
 
   const matchingVariants = variants.filter((v) => filterMatchesVariant(v, filter));
 

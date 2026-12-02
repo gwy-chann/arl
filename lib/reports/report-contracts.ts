@@ -16,16 +16,18 @@ export const reportTabSchema = z.enum([
 
 export type ReportTab = z.infer<typeof reportTabSchema>;
 
-export const reportPeriodSchema = z.enum(['daily', 'weekly', 'monthly']);
+export const reportPeriodSchema = z.enum(['daily', 'weekly', 'monthly', 'custom']);
 export type ReportPeriod = z.infer<typeof reportPeriodSchema>;
 
-export const reportRangeSchema = z.enum(['7', '30', '90']);
+export const reportRangeSchema = z.enum(['7', '30', '90', 'custom']);
 export type ReportRangeDays = z.infer<typeof reportRangeSchema>;
 
 export const reportFilterSchema = z.object({
   tab: reportTabSchema.default('sales'),
   period: reportPeriodSchema.default('daily'),
   range: reportRangeSchema.default('30'),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
   productId: z.string().default('all'),
   size: z.string().default('all'),
 });
