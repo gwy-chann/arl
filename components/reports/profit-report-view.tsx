@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { ReportToolbar } from './report-toolbar';
 import {
   aggregateProfitReport,
+  toLocalDateInputValue,
   type ProductReference,
   type VariantReference,
   type SaleReference,
@@ -20,6 +21,8 @@ export interface ProfitReportViewProps {
 
 export function ProfitReportView({ products, variants, sales }: ProfitReportViewProps) {
   const [range, setRange] = useState<ReportRangeDays>('30');
+  const [startDate, setStartDate] = useState<string>(() => toLocalDateInputValue());
+  const [endDate, setEndDate] = useState<string>(() => toLocalDateInputValue());
   const [productId, setProductId] = useState<string>('all');
   const [size, setSize] = useState<string>('all');
 
@@ -28,9 +31,9 @@ export function ProfitReportView({ products, variants, sales }: ProfitReportView
       sales,
       variants,
       products,
-      { range, productId, size }
+      { range, startDate, endDate, productId, size }
     );
-  }, [sales, variants, products, range, productId, size]);
+  }, [sales, variants, products, range, startDate, endDate, productId, size]);
 
   const handleExportCsv = () => {
     const rows = summary.rows.map((r) => [
@@ -53,8 +56,15 @@ export function ProfitReportView({ products, variants, sales }: ProfitReportView
       `${summary.weightedMarginPercent}%`,
     ];
 
+    const rangeSuffix =
+      range === 'custom'
+        ? startDate === endDate
+          ? startDate
+          : `${startDate}-to-${endDate}`
+        : `${range}days`;
+
     downloadCsvFile({
-      filename: `arlq-earnings-profit-report-${range}days`,
+      filename: `arlq-earnings-profit-report-${rangeSuffix}`,
       headers: ['Product', 'Size', 'Bottles Sold', 'Revenue', 'Cost', 'Profit', 'Margin %'],
       rows,
       footer,
@@ -66,6 +76,10 @@ export function ProfitReportView({ products, variants, sales }: ProfitReportView
       <ReportToolbar
         range={range}
         onRangeChange={setRange}
+        startDate={startDate}
+        endDate={endDate}
+        onStartDateChange={setStartDate}
+        onEndDateChange={setEndDate}
         productId={productId}
         products={products}
         onProductChange={setProductId}

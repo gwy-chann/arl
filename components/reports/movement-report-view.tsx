@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { ReportToolbar } from './report-toolbar';
 import {
   aggregateMovementReport,
+  toLocalDateInputValue,
   type ProductReference,
   type VariantReference,
   type StockMovementReference,
@@ -19,6 +20,8 @@ export interface MovementReportViewProps {
 
 export function MovementReportView({ products, variants, movements }: MovementReportViewProps) {
   const [range, setRange] = useState<ReportRangeDays>('30');
+  const [startDate, setStartDate] = useState<string>(() => toLocalDateInputValue());
+  const [endDate, setEndDate] = useState<string>(() => toLocalDateInputValue());
   const [productId, setProductId] = useState<string>('all');
   const [size, setSize] = useState<string>('all');
 
@@ -27,9 +30,9 @@ export function MovementReportView({ products, variants, movements }: MovementRe
       movements,
       variants,
       products,
-      { range, productId, size }
+      { range, startDate, endDate, productId, size }
     );
-  }, [movements, variants, products, range, productId, size]);
+  }, [movements, variants, products, range, startDate, endDate, productId, size]);
 
   const handleExportCsv = () => {
     const rows = summary.rows.map((r) => [
@@ -41,8 +44,15 @@ export function MovementReportView({ products, variants, movements }: MovementRe
       r.currentStock,
     ]);
 
+    const rangeSuffix =
+      range === 'custom'
+        ? startDate === endDate
+          ? startDate
+          : `${startDate}-to-${endDate}`
+        : `${range}days`;
+
     downloadCsvFile({
-      filename: `arlq-stock-movement-report-${range}days`,
+      filename: `arlq-stock-movement-report-${rangeSuffix}`,
       headers: ['Product', 'Size', 'Stock In', 'Stock Out', 'Net Change', 'Now in Stock'],
       rows,
     });
@@ -53,6 +63,10 @@ export function MovementReportView({ products, variants, movements }: MovementRe
       <ReportToolbar
         range={range}
         onRangeChange={setRange}
+        startDate={startDate}
+        endDate={endDate}
+        onStartDateChange={setStartDate}
+        onEndDateChange={setEndDate}
         productId={productId}
         products={products}
         onProductChange={setProductId}

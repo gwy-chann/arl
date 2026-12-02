@@ -12,6 +12,12 @@ export interface ReportToolbarProps {
   range?: ReportRangeDays;
   onRangeChange?: (range: ReportRangeDays) => void;
 
+  // Custom date range (shown when period === 'custom' or range === 'custom')
+  startDate?: string;
+  endDate?: string;
+  onStartDateChange?: (date: string) => void;
+  onEndDateChange?: (date: string) => void;
+
   // Product filter
   productId?: string;
   products?: ProductReference[];
@@ -31,6 +37,10 @@ export function ReportToolbar({
   onPeriodChange,
   range,
   onRangeChange,
+  startDate,
+  endDate,
+  onStartDateChange,
+  onEndDateChange,
   productId,
   products = [],
   onProductChange,
@@ -39,6 +49,24 @@ export function ReportToolbar({
   onExportCsv,
   onPrint,
 }: ReportToolbarProps) {
+  const showCustomDates = period === 'custom' || range === 'custom';
+
+  const handleStartDateChange = (nextStart: string) => {
+    if (!onStartDateChange) return;
+    onStartDateChange(nextStart);
+    if (onEndDateChange && nextStart && (!endDate || endDate === startDate || nextStart > endDate)) {
+      onEndDateChange(nextStart);
+    }
+  };
+
+  const handleEndDateChange = (nextEnd: string) => {
+    if (!onEndDateChange) return;
+    onEndDateChange(nextEnd);
+    if (onStartDateChange && nextEnd && startDate && nextEnd < startDate) {
+      onStartDateChange(nextEnd);
+    }
+  };
+
   const handlePrint = () => {
     if (onPrint) {
       onPrint();
@@ -63,6 +91,7 @@ export function ReportToolbar({
           <option value="daily">Daily (last 7 days)</option>
           <option value="weekly">Weekly (last 4 weeks)</option>
           <option value="monthly">Monthly (last 3 months)</option>
+          <option value="custom">Custom date</option>
         </select>
       )}
 
@@ -77,7 +106,30 @@ export function ReportToolbar({
           <option value="7">Last 7 days</option>
           <option value="30">Last 30 days</option>
           <option value="90">Last 90 days</option>
+          <option value="custom">Custom date</option>
         </select>
+      )}
+
+      {/* Custom Date Pickers */}
+      {showCustomDates && onStartDateChange && onEndDateChange && (
+        <div className="inline-flex flex-wrap items-center gap-1.5">
+          <input
+            type="date"
+            value={startDate ?? ''}
+            onChange={(e) => handleStartDateChange(e.target.value)}
+            aria-label="Start date"
+            className="bg-bg-input border border-border text-text-primary rounded-md text-sm px-2.5 py-1.5 focus:border-border-focus focus:outline-none cursor-pointer"
+          />
+          <span className="text-xs text-text-muted">to</span>
+          <input
+            type="date"
+            value={endDate ?? ''}
+            min={startDate || undefined}
+            onChange={(e) => handleEndDateChange(e.target.value)}
+            aria-label="End date"
+            className="bg-bg-input border border-border text-text-primary rounded-md text-sm px-2.5 py-1.5 focus:border-border-focus focus:outline-none cursor-pointer"
+          />
+        </div>
       )}
 
       {/* Product Dropdown */}
